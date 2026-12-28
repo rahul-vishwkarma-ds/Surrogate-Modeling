@@ -7,7 +7,7 @@ import pytest
 from sunsail_uq.config import PROJECT_ROOT
 from sunsail_uq.simulator import ConvergenceError, SimulatorConfig, SunSailSimulator, simulate_many
 
-pytest.importorskip("KratosMultiphysics", reason='needs Kratos: pip install -e ".[simulate]"')
+pytest.importorskip("KratosMultiphysics.ConstitutiveLawsApplication", reason="needs all parts of Kratos")
 
 ORIGINAL = pd.read_csv(PROJECT_ROOT / "archive" / "design_out.csv")
 TOLERANCE = 0.5   # kPa; the stresses are between 4000 and 7000

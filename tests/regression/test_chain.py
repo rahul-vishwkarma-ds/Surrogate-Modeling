@@ -12,7 +12,7 @@ from sunsail_uq.datasets import load_points, load_simulated
 from sunsail_uq.experiments import Run
 from sunsail_uq.surrogates import predict
 
-pytest.importorskip("KratosMultiphysics")
+pytest.importorskip("KratosMultiphysics.ConstitutiveLawsApplication", reason="needs all parts of Kratos")
 
 
 def run_plan(folder):
