@@ -23,9 +23,12 @@ Weinert, Yassine Talleb, Carmen van Meegen).
 
 ## Not given, and how it was found
 
+The groups did not get the simulator: they handed in the points of their optimized Latin hypercube, and the lecturers
+returned the Kratos results for these points (`archive/design_out.csv`).
+
 The slides do not name the elements, the solver, the exact definition of the load, or which Cauchy stress is meant. These
-were chosen so that the model gives the 200 stresses which the course returned for the original design
-(`archive/design_out.csv`). The largest difference is 0.4 kPa, on stresses around 5000 kPa.
+were chosen so that the model gives the 200 returned stresses. The largest difference is 0.4 kPa, on stresses around
+5000 kPa.
 
 - **Load**: vertical, per area of the undeformed membrane, does not turn with the surface. A load per projected area, a
   pressure normal to the surface and an upward load do not fit.

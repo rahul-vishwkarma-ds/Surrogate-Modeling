@@ -11,8 +11,8 @@ project; the regression tests compare the package with it.
 | `Week_5_Surrogate_model_fitting.ipynb` | The notebook that was handed in: three models, Monte Carlo, distribution fits |
 | `Source_code.ipynb`, `code_source.py` | Later versions of the same analysis |
 | `lhs_optimizer.py` | Design of the experiment: genetic algorithm for an optimized Latin hypercube |
-| `design.csv` | A design made with it |
-| `design_out.csv` | The 200 simulated points of the report: inputs and maximal stress, simulated by the course |
+| `design.csv` | A design made with it, not the one that was simulated |
+| `design_out.csv` | The 200 points of the report: the optimized design that the group handed in, with the maximal stresses that the lecturers simulated for it |
 | `sample_points.csv` | The 10 000 Monte Carlo points of the report |
 | `specs.csv` | Mean and SD of the inputs |
 | `gpr.pkl` | The Gaussian process of the report |

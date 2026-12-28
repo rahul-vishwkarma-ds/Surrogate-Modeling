@@ -67,9 +67,10 @@ corrected here:
 | Evaluation | 1000 simulated check points; their MSE decides, as fixed before the results were known | `configs/evaluation.yaml` |
 | Uncertainty | 10 000 random inputs through the best model; lognormal and gamma fits, compared by AIC | |
 
-**The simulator is a reconstruction.** For the course, the lecturers ran their own model and returned 200 stresses. This
-repository rebuilds that model from the course slides and the course mesh. It gives all 200 stresses with an error of at
-most 0.5 kPa ([`docs/course_model.md`](docs/course_model.md)).
+**The simulator is a reconstruction.** In the course, the group handed in the 200 points of its optimized Latin hypercube,
+and the lecturers simulated them with their own Kratos model. This repository rebuilds that model from the course slides
+and the course mesh. It gives all 200 stresses with an error of at most 0.5 kPa
+([`docs/course_model.md`](docs/course_model.md)).
 
 **Is a surrogate needed here?** Not really: one simulation takes about 0.3 s. That makes this a good test case, because the
 surrogates can be checked against 1000 real simulations. The method pays off for models that run for hours.
