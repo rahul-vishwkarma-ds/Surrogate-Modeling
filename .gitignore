@@ -1,11 +1,6 @@
 # Virtual environments
 .venv*/
 
-# Course material: the slides belong to the lecturers and the student groups; docs/course_model.md sums up
-# what the project uses
-docs/lecture_notes/
-docs/weekly_slides/
-
 # Python, notebooks and tools
 __pycache__/
 *.pyc

@@ -147,7 +147,8 @@ experiments/      one folder per plan (hypothesis.yaml), one run folder per mode
 notebooks/        01 simulator, 02 results
 tests/            unit tests; regression tests against the course data and the original report
 data/             mesh/: the finite element mesh of the course; sim/: the simulated data sets
-docs/             course_model.md: what the course gives about the simulator, and what was inferred
+docs/             course_model.md: what the course gives about the simulator, and what was inferred;
+                  lecture_notes/, weekly_slides/: course material, by the lecturers and the student groups
 report/figures/   the figures of this page
 archive/          the original analysis, report and slides
 ```
