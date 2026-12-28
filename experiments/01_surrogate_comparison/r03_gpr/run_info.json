@@ -1,0 +1,17 @@
+{
+  "created": "2026-12-28T16:53:02",
+  "seed": 2025,
+  "data_dir": "data/sim/design_200",
+  "n_training": 160,
+  "n_test": 40,
+  "seconds": 4.4,
+  "git": "3f73e61e",
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0",
+    "KratosMultiphysics": "10.4.4"
+  }
+}

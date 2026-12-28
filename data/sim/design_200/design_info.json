@@ -1,0 +1,57 @@
+{
+  "created": "2026-12-28T16:49:18",
+  "design": "optimized_lhs",
+  "points": 200,
+  "seed": 1,
+  "inputs": {
+    "f_mem": {
+      "distribution": "gumbel",
+      "mean": 0.4,
+      "sd": 0.12
+    },
+    "sigma_mem": {
+      "distribution": "lognormal",
+      "mean": 4000.0,
+      "sd": 800.0
+    },
+    "E_mem": {
+      "distribution": "lognormal",
+      "mean": 600000.0,
+      "sd": 90000.0
+    },
+    "nu_mem": {
+      "distribution": "uniform",
+      "mean": 0.4,
+      "sd": 0.01154700538
+    },
+    "sigma_edg": {
+      "distribution": "lognormal",
+      "mean": 353677.6513,
+      "sd": 70735.53026
+    },
+    "sigma_sup": {
+      "distribution": "lognormal",
+      "mean": 400834.6715,
+      "sd": 80166.9343
+    }
+  },
+  "settings": {
+    "population": 50,
+    "mutation_probability": 0.1,
+    "check_every": 10,
+    "tolerance": 1e-07,
+    "max_generations": 5000
+  },
+  "generations": 1019,
+  "criterion_first": 27194.199373201256,
+  "criterion_last": 25127.113008025728,
+  "git": "3f73e61e",
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0",
+    "KratosMultiphysics": "10.4.4"
+  }
+}

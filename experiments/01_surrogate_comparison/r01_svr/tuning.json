@@ -1,0 +1,9 @@
+{
+  "chosen": {
+    "C": 1000,
+    "epsilon": 1,
+    "gamma": 0.01
+  },
+  "scoring": "r2",
+  "cv_score": 0.9700813961345893
+}

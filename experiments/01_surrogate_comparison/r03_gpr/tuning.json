@@ -1,0 +1,9 @@
+{
+  "chosen": {
+    "constant": 19.982988334007068,
+    "length_scale": 10.767653284494376,
+    "noise_level": 0.0010000000000000002
+  },
+  "scoring": "log_marginal_likelihood",
+  "log_marginal_likelihood": 230.54485201246098
+}

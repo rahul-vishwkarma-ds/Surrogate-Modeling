@@ -1,0 +1,15 @@
+{
+  "check_dir": "data/sim/monte_carlo_10k",
+  "n_check": 1000,
+  "n_monte_carlo": 10000,
+  "seconds": 2.0,
+  "git": "3f73e61e",
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0",
+    "KratosMultiphysics": "10.4.4"
+  }
+}
