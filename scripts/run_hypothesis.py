@@ -2,7 +2,8 @@
 run_hypothesis.py
 =================
 Makes and simulates the data of a plan (experiments/<plan>/hypothesis.yaml) if it does not exist yet, then
-trains and evaluates every run. Finished steps are skipped, so a stopped plan continues where it was.
+trains and evaluates every run. Finished steps are skipped, so a stopped plan continues where it was. Data
+and runs made with other settings than the plan stop it.
 
     python scripts/run_hypothesis.py experiments/01_surrogate_comparison --dry-run          # show only
     python scripts/run_hypothesis.py experiments/01_surrogate_comparison --out /tmp/repeat  # train again
@@ -57,10 +58,12 @@ def commands(plan, out_dir, workers=4):
     steps = data_commands(plan.training_data, workers) + data_commands(plan.check_data, workers)
     for label, run_plan in plan.runs.items():
         run = Run(out_dir / label)
-        if not run.is_trained:
+        if run.is_trained:
+            plan.check_run(label, run)
+        else:
             steps.append(command("train.py", "--run-dir", run.dir, "--data-dir", plan.training_data.dir,
                                  "--seed", plan.seed, *set_items(run_plan.model)))
-        if not run.is_evaluated:
+        if not (run.is_trained and run.is_evaluated):   # a new model needs a new evaluation
             steps.append(command("evaluate.py", run.dir, "--check-dir", plan.check_data.dir))
     return steps
 

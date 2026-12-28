@@ -6,7 +6,8 @@ Simulates the points of a data set with the finite element model (needs Kratos: 
     python scripts/simulate.py data/sim/design_200                       # all points
     python scripts/simulate.py data/sim/monte_carlo_10k --first 1000     # only the first 1000
 
-About 0.3 s per point and process; every process (--workers) needs about 220 MB of memory. Settings:
+One simulation takes about 0.3 s alone, and 0.7 s in each of 5 parallel processes on a laptop. Every process
+(--workers) needs about 220 MB of memory. Settings:
 configs/simulator.yaml, changed with --set. Nothing is saved if one simulation does not converge.
 """
 
@@ -34,7 +35,7 @@ def parse_args(argv=None):
 def main():
     args = parse_args()
     if (args.folder / STRESSES_FILE).exists():
-        raise SystemExit(f"{args.folder} holds stresses already")
+        raise SystemExit(f"{args.folder} holds stresses already. If this step was interrupted, delete them")
     cfg = SimulatorConfig.from_yaml(**parse_key_values(args.changes))
     points = load_points(args.folder)
     if args.first is not None:

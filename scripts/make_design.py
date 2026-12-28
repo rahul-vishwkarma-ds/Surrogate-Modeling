@@ -36,7 +36,7 @@ def parse_args(argv=None):
 def main():
     args = parse_args()
     if (args.folder / POINTS_FILE).exists():
-        raise SystemExit(f"{args.folder} holds points already")
+        raise SystemExit(f"{args.folder} holds points already. If this step was interrupted, delete them")
     cfg = DesignConfig.from_yaml(**parse_key_values(args.changes))
     inputs = load_inputs()
     info = {"created": f"{datetime.now():%Y-%m-%dT%H:%M:%S}", "design": args.design, "points": args.points,

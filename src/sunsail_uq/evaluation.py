@@ -87,8 +87,8 @@ def compute_metrics(model, training, test, check, monte_carlo, cfg):
     metrics["interval_coverage"] = None
     if gives_sd(model):
         metrics["interval_coverage"] = {"level": cfg.interval_level, **{
-            name: interval_coverage(data[OUTPUT], *predict(model, data, return_std=True), cfg.interval_level)
-            for name, data in (("test", test), ("check", check))}}
+            name: interval_coverage(part[OUTPUT], *predict(model, part, return_std=True), cfg.interval_level)
+            if len(part) else None for name, part in parts.items()}}
 
     stresses = predict(model, monte_carlo)
     metrics["stress_distribution"] = {

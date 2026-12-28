@@ -53,6 +53,11 @@ class ModelConfig(YamlConfig):
     def __post_init__(self):
         if self.surrogate not in SURROGATES:
             raise ValueError(f"unknown surrogate {self.surrogate!r}, known: {sorted(SURROGATES)}")
+        for name in ("svr_C", "svr_epsilon", "polynomial_degrees",
+                     "gpr_length_scale_bounds", "gpr_noise_bounds"):
+            values = getattr(self, name)
+            if not isinstance(values, tuple) or not all(isinstance(value, int | float) for value in values):
+                raise ValueError(f"{name} must be a list of numbers like [1, 2.0e+3], got {values!r}")
 
 
 def fit_surrogate(training, cfg, seed):
@@ -99,7 +104,8 @@ def _fit_gpr(x, y, cfg, seed):
     model = make_pipeline(StandardScaler(), GaussianProcessRegressor(
         kernel, n_restarts_optimizer=cfg.gpr_restarts, normalize_y=True, random_state=seed))
     with warnings.catch_warnings():
-        # The simulator has no noise, so the noise level ends at its lower bound; scikit-learn warns about it
+        # The noise level ends at its lower bound, and scikit-learn warns about it. The simulator has no
+        # noise: this term covers what a kernel with one common length scale cannot fit.
         warnings.filterwarnings("ignore", message=".*k2__noise_level is close to the specified lower",
                                 category=ConvergenceWarning)
         model.fit(x, y)

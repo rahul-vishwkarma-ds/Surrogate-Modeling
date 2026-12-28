@@ -52,6 +52,13 @@ def test_only_the_gpr_gives_an_sd(fitted, data):
             predict(model, data, return_std=True)
 
 
+@pytest.mark.parametrize("wrong", [{"svr_C": ["1e5"]}, {"svr_C": 1000}, {"polynomial_degrees": ["two"]}])
+def test_wrong_grids_are_errors(wrong):
+    """YAML reads 1e5 (without a dot) as text."""
+    with pytest.raises(ValueError, match=f"{next(iter(wrong))} must be a list of numbers"):
+        ModelConfig.from_yaml(**wrong)
+
+
 def test_unknown_surrogate_is_an_error():
     with pytest.raises(ValueError, match="unknown surrogate 'forest'"):
         ModelConfig.from_yaml(surrogate="forest")

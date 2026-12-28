@@ -15,9 +15,10 @@ from sunsail_uq.datasets import (
     save_stresses,
 )
 from sunsail_uq.design import random_points
-from sunsail_uq.experiments import HypothesisPlan, write_json
+from sunsail_uq.experiments import HypothesisPlan, Run, relative_to_project, write_json
 from sunsail_uq.inputs import load_inputs, to_physical
 from sunsail_uq.simulator import SimulatorConfig
+from sunsail_uq.surrogates import ModelConfig
 
 
 def call(script, monkeypatch, *args):
@@ -37,6 +38,18 @@ def plan(tmp_path):
     return HypothesisPlan.from_folder(tmp_path)
 
 
+def finished_run(plan, label, seed=1, **changes):
+    """The files of a trained and evaluated run, without a real model."""
+    run = Run(plan.folder / label)
+    run.evaluation_dir.mkdir(parents=True, exist_ok=True)
+    ModelConfig.from_yaml(**plan.runs[label].model | changes).to_yaml(run.dir / "model.yaml")
+    data_dir = relative_to_project(plan.training_data.dir)
+    write_json(run.dir / "run_info.json", {"seed": seed, "data_dir": data_dir})
+    run.model_path.touch()
+    (run.evaluation_dir / "metrics.json").touch()
+    return run
+
+
 def names(steps):
     return [step[1].rpartition("/")[2] for step in steps]
 
@@ -51,12 +64,24 @@ def test_finished_steps_are_skipped(plan, tmp_path, monkeypatch):
     call(make_design, monkeypatch, tmp_path / "a", "--design", "random", "--points", 8, "--seed", 1)
     simulator = SimulatorConfig.from_yaml().to_dict()
     write_json(tmp_path / "a" / SIMULATION_INFO, {"simulated": 6, "simulator": simulator})
-    run = tmp_path / "r01_svr"
-    (run / "evaluation").mkdir(parents=True)
-    for file in ("model.joblib", "run_info.json", "evaluation/metrics.json"):
-        (run / file).touch()
+    finished_run(plan, "r01_svr")
     assert names(run_hypothesis.commands(plan, tmp_path)) == ["make_design.py", "simulate.py", "train.py",
                                                              "evaluate.py"]
+
+
+def test_a_new_model_is_evaluated_again(plan, tmp_path):
+    before = names(run_hypothesis.commands(plan, tmp_path))
+    finished_run(plan, "r01_svr").model_path.unlink()   # its old evaluation is still there
+    assert names(run_hypothesis.commands(plan, tmp_path)) == before
+
+
+def test_a_run_with_other_settings_stops_the_plan(plan, tmp_path):
+    finished_run(plan, "r01_svr", surrogate="gpr")
+    with pytest.raises(ValueError, match="r01_svr was trained with other settings: surrogate is gpr"):
+        run_hypothesis.commands(plan, tmp_path)
+    finished_run(plan, "r01_svr", seed=7)
+    with pytest.raises(ValueError, match="seed is 7"):
+        run_hypothesis.commands(plan, tmp_path)
 
 
 def test_existing_data_with_another_seed_stops_the_plan(plan, tmp_path, monkeypatch):

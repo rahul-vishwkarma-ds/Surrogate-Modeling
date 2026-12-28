@@ -25,6 +25,7 @@ import yaml
 from sunsail_uq.config import PROJECT_ROOT
 from sunsail_uq.inputs import inputs_record, load_inputs
 from sunsail_uq.simulator import SimulatorConfig
+from sunsail_uq.surrogates import ModelConfig
 
 DESIGNS = ("optimized_lhs", "random")
 PACKAGES = ("numpy", "pandas", "scipy", "scikit-learn", "KratosMultiphysics")
@@ -89,6 +90,18 @@ class HypothesisPlan:
         for label in self.runs:
             if not RUN_LABEL.fullmatch(label):
                 raise ValueError(f"run label must look like r01_svr, got {label!r}")
+
+    def check_run(self, label, run):
+        """Stop if this existing run was trained with other settings than the plan and configs/ have."""
+        expected = {**ModelConfig.from_yaml(**self.runs[label].model).to_dict(), "seed": self.seed,
+                    "data_dir": relative_to_project(self.training_data.dir)}
+        info = run.info
+        found = {**ModelConfig.from_yaml(run.dir / "model.yaml").to_dict(), "seed": info["seed"],
+                 "data_dir": info["data_dir"]}
+        for key, value in expected.items():
+            if found[key] != value:
+                raise ValueError(f"{label} was trained with other settings: {key} is {found[key]}, but the "
+                                 f"plan and configs/ have {value}. Use another folder (--out)")
 
     @classmethod
     def from_folder(cls, folder):
@@ -159,7 +172,7 @@ class Run:
         trained, installed = self.info["versions"]["scikit-learn"], version("scikit-learn")
         if trained != installed:
             raise RuntimeError(f"{self.name} was trained with scikit-learn {trained}, installed is "
-                               f"{installed}: pip install scikit-learn=={trained}, or train again")
+                               f"{installed}: pip install scikit-learn=={trained}, or train in a new folder")
         return joblib.load(self.model_path)
 
 

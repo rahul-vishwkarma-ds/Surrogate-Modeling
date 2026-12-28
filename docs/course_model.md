@@ -31,7 +31,9 @@ were chosen so that the model gives the 200 stresses which the course returned f
   pressure normal to the surface and an upward load do not fit.
 - **Stress**: the largest first principal stress. The von Mises stress does not fit.
 - **Wrinkling**: `WrinklingLinear2DLaw` of Kratos. The 200 points do not test it, because the whole membrane stays in
-  tension in all of them. It matters for about 3 of 10 000 random points, where it raises the maximal stress by about 3 %.
+  tension in all of them. It matters only for rare points with a high load and a low pre-stress: at the most extreme of
+  the 10 000 original Monte Carlo points, it raises the maximal stress from 7199 to 7379 kPa
+  (`tests/regression/test_simulator.py`).
 - **Shape**: the mesh is the starting shape; there is no form-finding step.
 
 The simulator in this repository is therefore a reconstruction of the model of the course, not the original.

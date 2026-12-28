@@ -8,7 +8,7 @@ It rebuilds the computer model of the course (docs/course_model.md) with Kratos 
     solution = SunSailSimulator().simulate({"f_mem": 0.4, "sigma_mem": 4000, "E_mem": 600_000,
                                             "nu_mem": 0.4, "sigma_edg": 353_678, "sigma_sup": 400_835})
     solution.max_stress                          # largest first principal Cauchy stress
-    stresses = simulate_many(points, workers=4)  # a table of points, in parallel; about 0.3 s each
+    stresses = simulate_many(points, workers=4)  # a table of points, in parallel
 
 Kratos is an optional part of the installation: pip install -e ".[simulate]". load_mesh works without it.
 """
