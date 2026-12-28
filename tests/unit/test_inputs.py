@@ -19,11 +19,13 @@ def test_quantile_inverts_the_distribution_function(variable):
     np.testing.assert_allclose(variable.frozen.cdf(variable.quantile(u)), u)
 
 
-def test_order_of_the_inputs():
-    assert list(INPUTS) == ["f_mem", "sigma_mem", "E_mem", "nu_mem", "sigma_edg", "sigma_sup"]
+def test_the_config_must_have_the_inputs_in_order(tmp_path):
+    (tmp_path / "inputs.yaml").write_text("inputs: {sigma_mem: {distribution: uniform, mean: 0, sd: 1}}")
+    with pytest.raises(ValueError, match="expected the inputs"):
+        load_inputs(tmp_path / "inputs.yaml")
 
 
-def test_wrong_inputs_are_errors():
+def test_wrong_distributions_are_errors():
     with pytest.raises(ValueError, match="unknown distribution 'normal'"):
         InputVariable("x", "normal", 0, 1)
     with pytest.raises(ValueError, match="sd must be positive"):

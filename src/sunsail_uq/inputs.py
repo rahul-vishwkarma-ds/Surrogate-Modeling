@@ -20,6 +20,7 @@ from scipy import stats
 from sunsail_uq.config import CONFIG_DIR
 
 DEFAULT_INPUTS_CONFIG = CONFIG_DIR / "inputs.yaml"
+INPUT_NAMES = ("f_mem", "sigma_mem", "E_mem", "nu_mem", "sigma_edg", "sigma_sup")   # column order
 
 
 def _lognormal(mean, sd):
@@ -70,9 +71,11 @@ class InputVariable:
 
 
 def load_inputs(path=DEFAULT_INPUTS_CONFIG):
-    """{name: InputVariable} in the order of the file."""
+    """{name: InputVariable} in the order of INPUT_NAMES; the file must have exactly these."""
     with open(path) as f:
         specs = yaml.safe_load(f)["inputs"]
+    if tuple(specs) != INPUT_NAMES:
+        raise ValueError(f"{path}: expected the inputs {INPUT_NAMES}, got {tuple(specs)}")
     return {name: InputVariable(name=name, **spec) for name, spec in specs.items()}
 
 
