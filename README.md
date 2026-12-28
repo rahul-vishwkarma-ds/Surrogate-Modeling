@@ -5,7 +5,7 @@ Anirudh Parameswaran, Rahul Vishwkarma and Harsh Yadav.
 
 How large does the stress in a garden sun sail get under a snow load, if load, pre-stress and material are
 uncertain? A finite element model answers this for one set of inputs. Here, three machine learning models learn its
-answers from 200 simulations. The best one then predicts the stress for 10 000 random inputs in a tenth of a second,
+answers from 160 simulations. The best one then predicts the stress for 10 000 random inputs in a tenth of a second,
 which gives the whole distribution of the stress.
 
 ![First principal stress in the membrane at the mean inputs](report/figures/sail.png)
@@ -24,14 +24,16 @@ are around 5300 kPa:
 ![Errors on the check points](report/figures/errors.png)
 
 - **The Gaussian process has the smallest MSE, but the polynomial is about as good.** The difference of 56 kPa² has a
-  95 % bootstrap interval from −218 to 265, so these points do not show which one is better. The Gaussian process is
-  better inside the range of the training data, the polynomial outside of it.
+  95 % bootstrap interval from −218 to 265, so these points do not show which one is better overall. Inside the range of
+  the training data, the Gaussian process is better (difference 172, interval 115 to 233). The 47 points outside of it do
+  not decide it.
 - **The support vector regression is far behind**, mostly because its tuning grid ends at `C = 1000`, as in the original
   analysis. With `C = 100 000` its MSE is 988 kPa².
 - **95 % of the maximal stresses lie between 4238 and 6649 kPa** (mean 5306, SD 618). On the check points, the
   Gaussian process and the simulator give means that differ by 1 kPa and quantiles that differ by less than 15 kPa.
-- **The Gaussian process knows its own errors roughly**: its 95 % prediction intervals contain 98 % of the simulated
-  stresses.
+- **The Gaussian process does not know where it extrapolates badly.** Its 95 % prediction intervals contain 98.5 % of the
+  simulated stresses inside the training range, but only 87 % outside of it. It predicts 6 of the 7 stresses above
+  7000 kPa too low, by 77 to 328 kPa.
 
 ![Distribution of the maximal stress](report/figures/stress_distribution.png)
 
@@ -41,13 +43,15 @@ All tables and figures: [`notebooks/02_results.ipynb`](notebooks/02_results.ipyn
 
 ### Changes since the report
 
-The [report](archive/Report_Computer_Experiment.pdf) and the original code are in [`archive/`](archive/README.md). They
-contain two errors, which are corrected here:
+The [report](archive/Report_Computer_Experiment.pdf) and the original code are in [`archive/`](archive/README.md). (The
+title of the report says "solar sail"; the structure is a sun sail, a shade canopy.) They contain two errors, which are
+corrected here:
 
 1. **The design was too narrow.** A formula had one square root too many, so the lognormal inputs varied about 30 % less
    than they should. The stress distribution hardly changes with the right design (report: mean 5312, SD 610 kPa), but
-   the model looked too accurate: the report gives a test MSE of 80 kPa². On the check points above, the same model has
-   731 kPa².
+   the model looked too accurate: the report gives a test MSE of 80 kPa², but on the check points above, the same model
+   has 731 kPa². With the right design it is 307 and 582. That the new model is really better on the check points is not
+   shown: the interval of the difference (−44 to 319) contains 0.
 2. **The AIC did not measure the fit.** It used only the mean of each distribution, so gamma and lognormal differed only by
    the penalty for one parameter. With the likelihood, a shifted lognormal distribution fits the predicted stresses
    best; a shifted gamma distribution is close (ΔAIC 2.9).
@@ -114,11 +118,13 @@ python scripts/make_design.py data/sim/design_100 --design optimized_lhs --point
 python scripts/simulate.py data/sim/design_100 --workers 4
 ```
 
-`run_hypothesis.py` makes and simulates the data of a plan if it is missing, and skips every finished step. Every run
-folder holds its settings, seed, metrics, git commit and package versions.
+`run_hypothesis.py` makes and simulates the data of a plan if it is missing, and skips every finished step. It stops
+if existing data or runs were made with other settings than the plan. Every run folder holds its settings, seed,
+metrics, git commit and package versions.
 
 The whole plan, started without data and models in a new environment, takes about 4 minutes on a laptop and gives exactly
-the same data and metrics, whatever the number of processes. Another computer may round differently.
+the same data and metrics, whatever the number of processes. Another computer or another number of threads may round
+differently.
 
 ## Repository
 
@@ -150,7 +156,7 @@ A variant is a change on the command line or in a plan, not a new file: `--set K
 ## Tests
 
 ```bash
-python -m pytest            # 80 tests, about 40 seconds
+python -m pytest            # 85 tests, about 40 seconds
 python -m pytest -m slow    # all 200 points of the course, and the whole chain of scripts: about a minute
 ruff check
 ```
@@ -158,7 +164,7 @@ ruff check
 ## Next steps
 
 Two questions of the course are open: how likely the stress exceeds the strength of the membrane, and which inputs matter
-most.
+most. The first one needs more simulations with high stresses, where the surrogate is too low.
 
 ## Credits
 

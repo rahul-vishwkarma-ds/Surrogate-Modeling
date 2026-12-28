@@ -2,8 +2,8 @@
   "check_dir": "data/sim/monte_carlo_10k",
   "n_check": 1000,
   "n_monte_carlo": 10000,
-  "seconds": 1.0,
-  "git": "3f73e61e",
+  "seconds": 1.5,
+  "git": "6a9353ad",
   "versions": {
     "python": "3.12.3",
     "numpy": "2.5.5",
