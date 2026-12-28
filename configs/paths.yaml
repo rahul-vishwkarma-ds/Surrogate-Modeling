@@ -1,0 +1,5 @@
+# Files and folders. Read by sunsail_uq.config.Paths. Relative paths are relative to the project root.
+
+mesh: data/mesh/sunsail_mesh.npz   # finite element mesh of the sun sail
+sim_dir: data/sim                  # simulated data sets, one folder each
+experiments_dir: experiments       # one folder per plan, one run folder per model
