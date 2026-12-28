@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sunsail-uq"
+version = "0.1.0"
+description = "Surrogate models and uncertainty quantification for the stress in a prestressed sun sail"
+authors = [{ name = "Rahul Vishwkarma" }, { name = "Anirudh Parameswaran" }, { name = "Harsh Yadav" }]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy",
+    "pandas>=3.1",     # reads back exactly the numbers it saved
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+    "joblib",
+    "pyyaml",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+# only scripts/simulate.py needs Kratos: the simulated data and the trained models are in git
+simulate = [
+    "KratosMultiphysics>=10.4,<11",
+    "KratosStructuralMechanicsApplication>=10.4,<11",
+    "KratosConstitutiveLawsApplication>=10.4,<11",
+]
+dev = ["ipykernel", "nbclient", "nbformat", "pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not slow'"     # `pytest -m slow` runs only the slow ones
+markers = ["slow: all 200 points of the original data, and the whole chain of scripts; `pytest -m slow`"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src"]
+extend-exclude = ["notebooks", "archive"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]   # pycodestyle, pyflakes, import order, bugbear, pyupgrade
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/{train,evaluate}.py" = ["E402"]   # matplotlib.use() before the plotting imports

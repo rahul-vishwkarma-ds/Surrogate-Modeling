@@ -1,0 +1,16 @@
+# Finite element model of the sun sail. Read by sunsail_uq.simulator.SimulatorConfig. Units: m and kPa.
+# Source of every setting: docs/course_model.md
+
+membrane_thickness: 0.001
+strut_young_modulus: 205.0e+6
+strut_area: 25.0e-4
+cable_young_modulus: 205.0e+6   # edge and support cables
+cable_diameter: 0.012
+
+# nodes that cannot move (numbers as in the mesh file): the feet of the struts (1, 332) and of the support
+# cables (0, 12, 347, 348), and the two corners of the membrane on the ground (151, 290)
+fixed_nodes: [0, 1, 12, 151, 290, 332, 347, 348]
+
+wrinkling: true                 # the membrane folds instead of taking compression
+tolerance: 1.0e-8               # of the residual, relative and absolute
+max_iterations: 100             # Newton-Raphson

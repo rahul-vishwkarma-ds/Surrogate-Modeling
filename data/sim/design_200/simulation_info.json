@@ -1,0 +1,35 @@
+{
+  "created": "2026-12-28T16:50:01",
+  "simulated": 200,
+  "simulator": {
+    "membrane_thickness": 0.001,
+    "strut_young_modulus": 205000000.0,
+    "strut_area": 0.0025,
+    "cable_young_modulus": 205000000.0,
+    "cable_diameter": 0.012,
+    "fixed_nodes": [
+      0,
+      1,
+      12,
+      151,
+      290,
+      332,
+      347,
+      348
+    ],
+    "wrinkling": true,
+    "tolerance": 1e-08,
+    "max_iterations": 100
+  },
+  "workers": 5,
+  "seconds": 28.1,
+  "git": "3f73e61e",
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0",
+    "KratosMultiphysics": "10.4.4"
+  }
+}

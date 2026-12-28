@@ -1,3 +1,16 @@
-csenv/
-# Collections/
-Code/.venv/
+# Virtual environments
+.venv*/
+
+# Python, notebooks and tools
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.egg-info/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# IDE and system files
+.idea/
+.vscode/
+.DS_Store

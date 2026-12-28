@@ -1,0 +1,8 @@
+# Genetic algorithm for the optimized Latin hypercube (Liefvendahl & Stocki, 2006). Read by
+# sunsail_uq.design.DesignConfig. The settings of the original analysis.
+
+population: 50              # Latin hypercubes per generation; the better half survives
+mutation_probability: 0.1   # per column: swap two values
+check_every: 10             # generations between two checks of the stopping rule
+tolerance: 1.0e-7           # stop if the gain since the last check is smaller than this share of the first gain
+max_generations: 5000
