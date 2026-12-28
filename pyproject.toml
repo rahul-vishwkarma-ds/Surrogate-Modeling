@@ -34,7 +34,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-m 'not slow'"     # `pytest -m slow` runs only the slow ones
-markers = ["slow: simulates all 200 points of the original data; run with `pytest -m slow`"]
+markers = ["slow: all 200 points of the original data, and the whole chain of scripts; `pytest -m slow`"]
 
 [tool.ruff]
 line-length = 110

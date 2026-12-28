@@ -1,0 +1,12 @@
+# What decides: the MSE on the simulated points of check_data. They follow the distribution the surrogate is
+# used on; the 40 test points of the design give a noisy MSE.
+statement: >-
+  A Gaussian process regression predicts the maximal membrane stress more accurately than a support vector
+  regression and a polynomial regression, on inputs drawn from their real distribution.
+training_data: {folder: data/sim/design_200, design: optimized_lhs, points: 200, simulated: 200, seed: 1}
+check_data: {folder: data/sim/monte_carlo_10k, design: random, points: 10000, simulated: 1000, seed: 2}
+seed: 2025
+runs:
+  r01_svr: {model: {surrogate: svr}}
+  r02_polynomial: {model: {surrogate: polynomial}}
+  r03_gpr: {model: {surrogate: gpr}}

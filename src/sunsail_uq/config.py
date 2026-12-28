@@ -56,7 +56,8 @@ class Paths(YamlConfig):
     default_path: ClassVar[Path] = CONFIG_DIR / "paths.yaml"
 
     mesh: Path
-    sim_dir: Path
+    training_data: Path
+    check_data: Path
     experiments_dir: Path
 
     def __post_init__(self):

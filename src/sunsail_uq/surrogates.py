@@ -66,6 +66,11 @@ def predict(model, points, return_std=False):
     return model.predict(points, return_std=True) if return_std else model.predict(points)
 
 
+def gives_sd(model):
+    """Can predict(..., return_std=True) be used?"""
+    return isinstance(model[-1], GaussianProcessRegressor)
+
+
 def _fit_svr(x, y, cfg, seed):
     grid = {"svr__C": cfg.svr_C, "svr__epsilon": cfg.svr_epsilon, "svr__gamma": cfg.svr_gamma}
     return _grid_search(make_pipeline(StandardScaler(), SVR(kernel="rbf")), grid, "r2", x, y, cfg)

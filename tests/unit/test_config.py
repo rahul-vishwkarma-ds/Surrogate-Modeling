@@ -32,7 +32,7 @@ def test_typos_and_missing_keys_are_errors(tmp_path):
 
 def test_paths_are_absolute():
     paths = Paths.from_yaml()
-    assert paths.sim_dir == PROJECT_ROOT / "data" / "sim"
+    assert paths.check_data == PROJECT_ROOT / "data/sim/monte_carlo_10k"
 
 
 def test_key_values():

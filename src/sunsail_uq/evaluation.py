@@ -6,6 +6,7 @@ How well does a surrogate replace the simulator?
     error_metrics(simulated, predicted)       # mse, rmse, r2, max_error, bias
     inside = inside_range(points, training)   # where does the model interpolate?
     interval_coverage(simulated, mean, sd, 0.95)
+    compute_metrics(model, training, test, check, monte_carlo, EvaluationConfig.from_yaml())   # all of it
 """
 
 from dataclasses import dataclass
@@ -16,7 +17,10 @@ import numpy as np
 from scipy.stats import norm
 
 from sunsail_uq.config import CONFIG_DIR, YamlConfig
+from sunsail_uq.datasets import OUTPUT
 from sunsail_uq.inputs import INPUT_NAMES
+from sunsail_uq.surrogates import gives_sd, predict
+from sunsail_uq.uncertainty import fit_distributions, summarize
 
 
 @dataclass(frozen=True)
@@ -34,13 +38,14 @@ class EvaluationConfig(YamlConfig):
 
 
 def error_metrics(simulated, predicted):
-    """MSE in kPa^2; RMSE, the largest error and the bias (mean of simulated - predicted) in kPa."""
+    """MSE in kPa^2; RMSE, the largest error and the bias (mean of simulated - predicted) in kPa.
+    r2 is None if all simulated values are equal."""
     simulated, predicted = np.asarray(simulated), np.asarray(predicted)
     residuals = simulated - predicted
-    mse = np.mean(residuals**2)
+    mse, variance = np.mean(residuals**2), np.var(simulated)
     return {"n": len(residuals), "mse": float(mse), "rmse": float(np.sqrt(mse)),
-            "r2": float(1 - mse / np.var(simulated)), "max_error": float(np.max(np.abs(residuals))),
-            "bias": float(np.mean(residuals))}
+            "r2": float(1 - mse / variance) if variance > 0 else None,
+            "max_error": float(np.max(np.abs(residuals))), "bias": float(np.mean(residuals))}
 
 
 def inside_range(points, training):
@@ -54,3 +59,29 @@ def interval_coverage(simulated, mean, sd, level):
     A model that knows its own errors reaches the level."""
     half_width = norm.ppf((1 + level) / 2) * np.asarray(sd)
     return float(np.mean(np.abs(np.asarray(simulated) - np.asarray(mean)) <= half_width))
+
+
+def compute_metrics(model, training, test, check, monte_carlo, cfg):
+    """Everything in <run>/evaluation/metrics.json, as plain values.
+
+    training, test: the parts of the design; check: simulated points from the real distribution of the
+    inputs; monte_carlo: a large sample from this distribution, without simulations."""
+    inside = inside_range(check, training)
+    parts = {"training": training, "test": test, "check": check,
+             "check_inside_training_range": check[inside], "check_outside_training_range": check[~inside]}
+    metrics = {name: error_metrics(part[OUTPUT], predict(model, part)) if len(part) else None
+               for name, part in parts.items()}
+
+    metrics["interval_coverage"] = None
+    if gives_sd(model):
+        metrics["interval_coverage"] = {"level": cfg.interval_level, **{
+            name: interval_coverage(data[OUTPUT], *predict(model, data, return_std=True), cfg.interval_level)
+            for name, data in (("test", test), ("check", check))}}
+
+    stresses = predict(model, monte_carlo)
+    metrics["stress_distribution"] = {
+        "monte_carlo_predicted": summarize(stresses, cfg.quantiles),
+        "check_predicted": summarize(predict(model, check), cfg.quantiles),
+        "check_simulated": summarize(check[OUTPUT], cfg.quantiles)}
+    metrics["distribution_fits"] = fit_distributions(stresses).to_dict(orient="index")
+    return metrics
