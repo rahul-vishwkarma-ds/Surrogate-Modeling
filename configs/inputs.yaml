@@ -1,0 +1,11 @@
+# The random inputs, independent of each other. Read by sunsail_uq.inputs.load_inputs().
+# Mean and SD as on the slides of the course; all stresses and loads in kPa.
+# The order matters: it is the order of the columns in every data set.
+
+inputs:
+  f_mem:     {distribution: gumbel,    mean: 0.4,         sd: 0.12}            # snow load on the membrane
+  sigma_mem: {distribution: lognormal, mean: 4000.0,      sd: 800.0}           # pre-stress of the membrane
+  E_mem:     {distribution: lognormal, mean: 600000.0,    sd: 90000.0}         # Young's modulus of the membrane
+  nu_mem:    {distribution: uniform,   mean: 0.4,         sd: 0.01154700538}   # Poisson's ratio of the membrane
+  sigma_edg: {distribution: lognormal, mean: 353677.6513, sd: 70735.53026}     # pre-stress of the edge cables
+  sigma_sup: {distribution: lognormal, mean: 400834.6715, sd: 80166.9343}      # pre-stress of the support cables
