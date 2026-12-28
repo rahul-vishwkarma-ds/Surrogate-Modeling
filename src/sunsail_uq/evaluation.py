@@ -6,6 +6,7 @@ How well does a surrogate replace the simulator?
     error_metrics(simulated, predicted)       # mse, rmse, r2, max_error, bias
     inside = inside_range(points, training)   # where does the model interpolate?
     interval_coverage(simulated, mean, sd, 0.95)
+    mse_difference(simulated, predicted_a, predicted_b, seed=0)   # is one model really better?
     compute_metrics(model, training, test, check, monte_carlo, EvaluationConfig.from_yaml())   # all of it
 """
 
@@ -59,6 +60,17 @@ def interval_coverage(simulated, mean, sd, level):
     A model that knows its own errors reaches the level."""
     half_width = norm.ppf((1 + level) / 2) * np.asarray(sd)
     return float(np.mean(np.abs(np.asarray(simulated) - np.asarray(mean)) <= half_width))
+
+
+def mse_difference(simulated, predicted_a, predicted_b, seed, level=0.95, resamples=10_000):
+    """MSE of model a minus MSE of model b on the same points, with a bootstrap interval over the points.
+    If the interval contains 0, these points do not show which model is better."""
+    simulated = np.asarray(simulated)
+    difference = (simulated - np.asarray(predicted_a))**2 - (simulated - np.asarray(predicted_b))**2
+    rng = np.random.default_rng(seed)
+    means = [rng.choice(difference, len(difference)).mean() for _ in range(resamples)]
+    low, high = np.quantile(means, [(1 - level) / 2, (1 + level) / 2])
+    return {"difference": float(difference.mean()), "low": float(low), "high": float(high)}
 
 
 def compute_metrics(model, training, test, check, monte_carlo, cfg):
