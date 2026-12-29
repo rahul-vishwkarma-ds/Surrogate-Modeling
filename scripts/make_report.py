@@ -2,7 +2,7 @@ r"""
 make_report.py
 ==============
 The short report on experiment 01. Page 1: question, setup, comparison of the models, findings.
-Page 2: the stress distribution from the best model, and what changed since the first report.
+Page 2: the stress distribution from the best planned model, and what changed since the first report.
 
     python scripts/make_report.py   # -> report/01_surrogate_comparison/01_surrogate_comparison_report.{pdf,tex,md}
 
@@ -30,7 +30,8 @@ FIGURES = "../figures"   # from OUT_DIR
 TITLE = "Sun Sail: Surrogate Models for the Membrane Stress"
 AUTHOR = ("Rahul Vishwkarma · Course project with Anirudh Parameswaran and Harsh Yadav, TU Dortmund · 29 December 2026")
 MODELS = {"r01_svr": "Support vector regression", "r02_polynomial": "Polynomial regression",
-          "r03_gpr": "Gaussian process regression", "r04_svr_standardized": "SVR, standardised stress †"}
+          "r03_gpr": "Gaussian process regression", "r04_svr_standardized": "SVR, standardised stress †",
+          "r05_gpr_ard": "GPR, one length scale per input †"}
 STATISTICS = {"mean": "Mean", "sd": "Standard deviation", "q0.025": "2.5 % quantile", "q0.25": "25 % quantile",
               "q0.5": "Median", "q0.75": "75 % quantile", "q0.975": "97.5 % quantile"}
 
@@ -80,6 +81,8 @@ def collect():
         "stress_sd": training[OUTPUT].std(ddof=0),
         "at_limit": (np.sum(np.abs(svr.dual_coef_) >= svr.C * (1 - 1e-6)), len(svr.support_)),
         "standardized": mse_difference(simulated, predicted["r04_svr_standardized"], best, seed=0),
+        "ard": mse_difference(simulated, best, predicted["r05_gpr_ard"], seed=0),
+        "ard_inside": mse_difference(simulated[inside], best[inside], predicted["r05_gpr_ard"][inside], seed=0),
         "wider_mse": error_metrics(simulated, wider_svr)["mse"],
         "wider": mse_difference(simulated, wider_svr, best, seed=0),
         "high": (len(too_low), high.sum(), too_low.min(), too_low.max()),
@@ -109,7 +112,7 @@ def setup(r):
     """(simulator and data, models) as lists of (name, text)"""
     n_training, n_test, n_check = r["sizes"]
     cfg, versions = r["cfg"], r["runs"]["r03_gpr"].info["versions"]
-    svr, polynomial, gpr, standardized = (run.tuning["chosen"] for run in r["runs"].values())
+    svr, polynomial, gpr, standardized, ard = (run.tuning["chosen"] for run in r["runs"].values())
     combinations = len(cfg.svr_C) * len(cfg.svr_epsilon) * len(cfg.svr_gamma)
     degrees = cfg.polynomial_degrees
     return [
@@ -117,21 +120,22 @@ def setup(r):
                       "rebuilt from the course material"),
         ("Output", "largest first principal stress in the membrane"),
         ("Inputs", "snow load (Gumbel); pre-stress of membrane, edge and support cables, Young's modulus "
-                   "(lognormal); Poisson's ratio (uniform)"),
+                   "(lognormal); Poisson's ratio (uniform); standardised for all models"),
         ("Design", f"{n_training + n_test} points (the budget), optimised Latin hypercube (seed "
                    f"{r['design']['seed']}): {n_training} training, {n_test} test"),
         ("Check points", f"{n_check:,} random points from the input distributions (seed {r['plan'].check_data.seed})"),
+        ("Software", f"scikit-learn {versions['scikit-learn']}, Python {versions['python']}; seed {r['plan'].seed}"),
     ], [
         ("SVR", f"RBF kernel; best of {combinations} settings: C = {svr['C']:g}, ε = {svr['epsilon']:g}, "
                 f"γ = {svr['gamma']:g}; C and ε in kPa"),
-        ("SVR †", f"the same settings to choose from, but C and ε in standard deviations of the stress: "
+        ("SVR †", f"same grid, but C and ε in standard deviations of the stress: "
                   f"C = {standardized['C']:g}, ε = {standardized['epsilon']:g}, γ = {standardized['gamma']:g}"),
         ("Polynomial", f"least squares; best of the degrees {degrees[0]} to {degrees[-1]}: {polynomial['degree']}"),
-        ("Tuning", f"SVR and polynomial: {cfg.cv_folds}-fold cross-validation on the training points"),
+        ("Tuning", f"SVR, polynomial: {cfg.cv_folds}-fold cross-validation"),
         ("GPR", f"RBF kernel + noise term, maximum likelihood, {cfg.gpr_restarts} restarts; length scale "
-                f"{gpr['length_scale']:.1f}"),
-        ("Inputs", "standardised for all models"),
-        ("Software", f"scikit-learn {versions['scikit-learn']}, Python {versions['python']}; seed {r['plan'].seed}"),
+                f"{gpr['length_scale']:.1f} for all inputs"),
+        ("GPR †", f"one length scale per input, from {ard['length_scale']['sigma_mem']:.1f} (pre-stress of the "
+                  f"membrane) to {ard['length_scale']['nu_mem']:.0f} (Poisson's ratio)"),
     ]
 
 
@@ -151,12 +155,11 @@ def comparison(r):
 
 
 def findings(r):
-    coverage = r["runs"]["r03_gpr"].metrics["interval_coverage"]
-    svr, standardized = (r["runs"][label].metrics for label in ("r01_svr", "r04_svr_standardized"))
-    at_limit, n_vectors = r["at_limit"]
-    low, n_high, smallest, largest = r["high"]
+    svr, gpr, standardized, ard = (r["runs"][label].metrics for label in
+                                   ("r01_svr", "r03_gpr", "r04_svr_standardized", "r05_gpr_ard"))
+    inside, (at_limit, n_vectors) = "check_inside_training_range", r["at_limit"]
     return [
-        ("The Gaussian process has the smallest MSE, but the polynomial is about as good.",
+        ("Of the three planned models, the Gaussian process has the smallest MSE, but the polynomial is about as good.",
          f"The difference of {r['polynomial']['difference']:.0f} kPa² has a 95 % bootstrap interval from "
          f"{interval(r['polynomial'])}, so the hypothesis is not shown against the polynomial. Inside the training "
          f"range the Gaussian process is better (difference {r['polynomial_inside']['difference']:.0f}, interval "
@@ -164,18 +167,17 @@ def findings(r):
          "do not decide it."),
         ("The support vector regression is far behind because the stress was not scaled, not because of the method.",
          f"C limits how strongly one training point can pull on the curve, in the unit of the output. The largest C of "
-         f"the grid, 1000 kPa, is only {1000 / r['stress_sd']:.1f} standard deviations of the stress: {at_limit} of the "
-         f"{n_vectors} support vectors are at this limit, and the model underfits (training MSE "
-         f"{svr['training']['mse']:.0f}). With the same grid and a standardised stress, the MSE falls from "
-         f"{svr['check']['mse']:.0f} to {standardized['check']['mse']:.0f} kPa². With a wider grid it is "
-         f"{r['wider_mse']:.0f}, about as good as the other two. The Gaussian process is not shown to be better than "
-         f"either (differences {r['standardized']['difference']:.0f}, interval {interval(r['standardized'])}, and "
-         f"{r['wider']['difference']:.0f}, interval {interval(r['wider'])})."),
-        ("The Gaussian process does not know where it extrapolates badly.",
-         f"Its 95 % prediction intervals contain {100 * coverage['check_inside_training_range']:.1f} % of the "
-         f"simulated stresses inside the training range, but only "
-         f"{100 * coverage['check_outside_training_range']:.0f} % outside. It predicts {low} of the {n_high} "
-         f"stresses above 7000 kPa too low, by {smallest:.0f} to {largest:.0f} kPa."),
+         f"the grid, 1000 kPa, is only {1000 / r['stress_sd']:.1f} standard deviations of the stress, so the model "
+         f"underfits: {at_limit} of the {n_vectors} support vectors are at this limit. With the same grid and a "
+         f"standardised stress, the MSE falls from {svr['check']['mse']:.0f} to {standardized['check']['mse']:.0f} kPa², "
+         f"with a wider grid to {r['wider_mse']:.0f}. The Gaussian process is not shown to be better than either "
+         f"(intervals {interval(r['standardized'])} and {interval(r['wider'])})."),
+        ("The Gaussian process gets better with one length scale per input, but only inside the training range.",
+         "With one for all, it assumes that the stress depends equally smoothly on every input. In fact it depends least "
+         "smoothly on the pre-stress of the membrane and the edge cables, and hardly at all on Poisson's ratio. Inside the "
+         f"range the MSE falls from {gpr[inside]['mse']:.0f} to {ard[inside]['mse']:.0f} (difference "
+         f"{r['ard_inside']['difference']:.0f}, interval {interval(r['ard_inside'])}). Over all check points the gain is not "
+         f"shown (interval {interval(r['ard'])}), and outside the range the polynomial is better."),
     ]
 
 
@@ -184,10 +186,12 @@ def distribution(r):
     metrics = r["runs"]["r03_gpr"].metrics
     drawn, checked, simulated = (metrics["stress_distribution"][key] for key in
                                  ("monte_carlo_predicted", "check_predicted", "check_simulated"))
+    ard = r["runs"]["r05_gpr_ard"].metrics["stress_distribution"]["monte_carlo_predicted"]
     stresses = [[name, *(f"{part[key]:.0f}" for part in (drawn, checked, simulated))]
                 for key, name in STATISTICS.items()]
     fits = [[name.replace("_shifted", " with a shift").capitalize(), str(fit["k"]), f"{fit['aic']:.1f}",
              f"{fit['delta_aic']:.1f}"] for name, fit in metrics["distribution_fits"].items()]
+    coverage, (low, n_high, smallest, largest) = metrics["interval_coverage"], r["high"]
     second = metrics["distribution_fits"]["gamma_shifted"]["delta_aic"]
     quantiles = max(abs(checked[key] - simulated[key]) for key in STATISTICS if key.startswith("q"))
     return (["Stress [kPa]", "GPR, all", "GPR, check", "Kratos, check"], stresses), \
@@ -197,7 +201,14 @@ def distribution(r):
         ("Surrogate and simulator agree on the distribution.",
          f"On the {simulated['n']:,} check points their means differ by "
          f"{abs(checked['mean'] - simulated['mean']):.1f} kPa and the quantiles in the table by at most "
-         f"{quantiles:.0f} kPa."),
+         f"{quantiles:.0f} kPa. The Gaussian process with one length scale per input gives nearly the same "
+         f"distribution for the 10,000 inputs (mean {ard['mean']:.0f}, standard deviation {ard['sd']:.0f}, 95 % between "
+         f"{ard['q0.025']:.0f} and {ard['q0.975']:.0f} kPa)."),
+        ("The Gaussian process does not know where it extrapolates badly.",
+         f"Its 95 % prediction intervals contain {100 * coverage['check_inside_training_range']:.1f} % of the "
+         f"simulated stresses inside the training range, but only "
+         f"{100 * coverage['check_outside_training_range']:.0f} % outside. It predicts {low} of the {n_high} "
+         f"stresses above 7000 kPa too low, by {smallest:.0f} to {largest:.0f} kPa."),
         ("A lognormal distribution with a shift fits the predicted stresses best.",
          f"A gamma distribution with a shift is close (ΔAIC = {second:.1f}). Both are clearly better than the same "
          "distributions without a shift.")]
@@ -216,9 +227,9 @@ def changes(r):
         ("The AIC did not measure the fit.",
          "It used only the mean of each distribution, so lognormal and gamma differed only by the penalty for one "
          "parameter. Now it uses the likelihood."),
-        ("The support vector regression is not a weak method here.",
-         "In the first report it was the worst model as well. It had the same unscaled stress and the same grid, and it "
-         "also chose the largest C."),
+        ("Two models were not at their best.",
+         "The first report used the same settings as the planned models here: an unscaled stress for the support vector "
+         "regression, which was the worst model there as well, and one length scale for the Gaussian process."),
         ("The simulator is new.",
          "In the course, the lecturers ran their own Kratos model. The rebuilt one gives all 200 stresses of the "
          "course with an error of at most 0.5 kPa. This made the check points possible, beyond the budget of the course."),
@@ -227,13 +238,13 @@ def changes(r):
 
 LIMITS = (
     "All results rest on one design, one split and one set of check points; the bootstrap intervals cover only the "
-    "choice of the check points. The two SVR with a standardised stress were tried after the results were known. The probability that the stress exceeds the strength of the membrane is still open: "
+    "choice of the check points. The models marked † and the wider grid were tried after the results of the planned models were known. The probability that the stress exceeds the strength of the membrane is still open: "
     "it needs more simulations with high stresses, where the surrogate is too low. One simulation takes only about "
     "0.3 s, so a surrogate is not really needed here. That makes this a good test case: the models can be checked "
     "against 1,000 real simulations.")
 NOTE = ("MSE and RMSE of the stress in kPa² and kPa; bold = best. Inside / outside: check points inside the range of the "
-        "training data in all six inputs, or outside in at least one. † Added after the results of the other three were "
-        "known.")
+        "training data in all six inputs, or outside in at least one. † Added after the results of the three planned "
+        "models were known.")
 STRESS_NOTE = "All: 10,000 random inputs. Check: the 1,000 of them that were also simulated with Kratos."
 FIT_NOTE = "Maximum likelihood fits to the 10,000 predicted stresses; a smaller AIC is better."
 CAPTIONS = {"errors": "Errors on the check points: simulated minus predicted stress. The stresses are around 5300 kPa.",
@@ -333,7 +344,7 @@ def latex(r):
 
 \newpage
 {{\LARGE\bfseries\color{{accent}} From the Best Model to the Stress Distribution}}\par\vspace{{2pt}}
-{{\small Gaussian process regression \textperiodcentered{{}} 10,000 random inputs from their distributions}}
+{{\small Gaussian process regression, the best of the three planned models \textperiodcentered{{}} 10,000 random inputs from their distributions}}
 
 \head{{Stress distribution}}
 \begin{{minipage}}[c]{{0.52\linewidth}}\centering

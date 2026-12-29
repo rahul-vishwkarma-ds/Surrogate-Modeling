@@ -1,0 +1,16 @@
+{
+  "chosen": {
+    "constant": 17.327017968666855,
+    "length_scale": {
+      "f_mem": 15.36460479020662,
+      "sigma_mem": 4.523882731510069,
+      "E_mem": 28.364332822858216,
+      "nu_mem": 999.9999999999998,
+      "sigma_edg": 5.607447095247966,
+      "sigma_sup": 19.047143286600207
+    },
+    "noise_level": 0.0010000000000000002
+  },
+  "scoring": "log_marginal_likelihood",
+  "log_marginal_likelihood": 275.9347899663676
+}
