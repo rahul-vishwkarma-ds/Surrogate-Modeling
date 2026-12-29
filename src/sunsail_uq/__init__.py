@@ -8,7 +8,8 @@ Surrogate models and uncertainty quantification for the maximal stress in a pres
     design       optimized Latin hypercube, random points
     simulator    SunSailSimulator: inputs -> maximal stress (Kratos Multiphysics)
     datasets     load and save simulated data, split into training and test data
-    surrogates   support vector regression (stress in kPa or standardized), polynomial, Gaussian process
+    surrogates   support vector regression (stress in kPa or standardized), polynomial, Gaussian process (one
+                 length scale, or one per input)
     uncertainty  summary of the Monte Carlo stresses, fitted distributions, AIC
     evaluation   error metrics, coverage of the prediction intervals
     experiments  HypothesisPlan and Run: plans, run folders and what is recorded in them

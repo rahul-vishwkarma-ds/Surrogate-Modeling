@@ -20,7 +20,8 @@ LABELS = {"f_mem": "Snow load f_mem [kPa]", "sigma_mem": "Pre-stress membrane σ
           "sigma_edg": "Pre-stress edge cables σ_edg [kPa]",
           "sigma_sup": "Pre-stress support cables σ_sup [kPa]"}
 MODEL_NAMES = {"svr": "Support vector regression", "svr_standardized": "SVR, standardised stress",
-               "polynomial": "Polynomial regression", "gpr": "Gaussian process regression"}
+               "polynomial": "Polynomial regression", "gpr": "Gaussian process regression",
+               "gpr_ard": "GPR, one scale per input"}
 BLUE, ORANGE, INK, GRAY, GRID = "#257de0", "#f47230", "#191919", "#666666", "#e4e4e4"
 STRESS_COLORS = LinearSegmentedColormap.from_list("stress", ["#cce3fd", "#257de0", "#0e3d7e"])
 STYLE = {

@@ -1,6 +1,6 @@
 # The surrogate models. Read by sunsail_uq.surrogates.ModelConfig. The settings of the original analysis.
 
-surrogate: gpr              # svr, svr_standardized, polynomial or gpr
+surrogate: gpr              # svr, svr_standardized, polynomial, gpr or gpr_ard
 
 # Training and test data, and the cross-validation that chooses the settings of svr and polynomial
 test_size: 0.2
@@ -17,7 +17,8 @@ svr_gamma: [scale, auto, 0.001, 0.01, 0.1, 1]
 # polynomial: least squares with all products of the inputs up to the degree
 polynomial_degrees: [1, 2, 3, 4, 5, 6]
 
-# gpr: Gaussian process, kernel constant * RBF + white noise (for a standardized output)
+# gpr: Gaussian process, kernel constant * RBF + white noise (for a standardized output). gpr has one length
+# scale for all inputs, gpr_ard one per input
 gpr_length_scale_bounds: [1.0e-3, 1.0e+3]
 gpr_noise_level: 1.0e-3     # start value of the optimizer
 gpr_noise_bounds: [1.0e-3, 1.0e+2]
