@@ -2,7 +2,7 @@ r"""
 make_report.py
 ==============
 The short report on experiment 01. Page 1: question, setup, comparison of the models, findings.
-Page 2: the stress distribution from the best planned model, and what changed since the first report.
+Page 2: the stress distribution from the best model, and what changed since the first report.
 
     python scripts/make_report.py   # -> report/01_surrogate_comparison/01_surrogate_comparison_report.{pdf,tex,md}
 
@@ -29,9 +29,11 @@ OUT_DIR = PROJECT_ROOT / "report" / EXPERIMENT
 FIGURES = "../figures"   # from OUT_DIR
 TITLE = "Sun Sail: Surrogate Models for the Membrane Stress"
 AUTHOR = ("Rahul Vishwkarma · Course project with Anirudh Parameswaran and Harsh Yadav, TU Dortmund · 29 December 2026")
-MODELS = {"r01_svr": "Support vector regression", "r02_polynomial": "Polynomial regression",
-          "r03_gpr": "Gaussian process regression", "r04_svr_standardized": "SVR, standardised stress †",
-          "r05_gpr_ard": "GPR, one length scale per input †"}
+GROUPS = {   # the rows of the comparison
+    "Improved settings": {"r04_svr_standardized": "Support vector regression", "r02_polynomial": "Polynomial regression",
+                          "r05_gpr_ard": "Gaussian process regression"},
+    "Settings of the first report (the polynomial is the same)": {
+        "r01_svr": "SVR, stress in kPa", "r03_gpr": "GPR, one length scale"}}
 STATISTICS = {"mean": "Mean", "sd": "Standard deviation", "q0.025": "2.5 % quantile", "q0.25": "25 % quantile",
               "q0.5": "Median", "q0.75": "75 % quantile", "q0.975": "97.5 % quantile"}
 
@@ -55,12 +57,18 @@ def collect():
     """All numbers of the report that are not already in the records of the runs."""
     paths, cfg = Paths.from_yaml(), ModelConfig.from_yaml()
     plan = HypothesisPlan.from_folder(paths.experiments_dir / EXPERIMENT)
-    runs = {label: Run(plan.folder / label) for label in MODELS}
+    runs = {label: Run(plan.folder / label) for group in GROUPS.values() for label in group}
     training, test = split(load_simulated(paths.training_data), cfg.test_size, cfg.split_seed)
     check = load_simulated(paths.check_data)
     simulated, inside = check[OUTPUT].to_numpy(), inside_range(check, training)
     predicted = {label: predict(run.load_model(), check) for label, run in runs.items()}
-    best = predicted["r03_gpr"]
+    best = predicted["r05_gpr_ard"]
+    everywhere = inside | ~inside
+
+    def difference(label, rows, other="r05_gpr_ard"):
+        """MSE of the run minus MSE of the other one, on these check points"""
+        return mse_difference(simulated[rows], predicted[label][rows], predicted[other][rows], seed=0)
+
 
     svr = runs["r01_svr"].load_model()[-1]
     # chosen by cross-validation from a wider grid in notebooks/02_results.ipynb
@@ -75,17 +83,18 @@ def collect():
     return {
         "runs": runs, "cfg": cfg, "plan": plan, "sizes": (len(training), len(test), len(check)),
         "n_inside": inside.sum(), "design": load_info(paths.training_data, DESIGN_INFO),
-        "polynomial": mse_difference(simulated, predicted["r02_polynomial"], best, seed=0),
-        "polynomial_inside": mse_difference(simulated[inside], predicted["r02_polynomial"][inside],
-                                            best[inside], seed=0),
+        "svr": difference("r04_svr_standardized", everywhere),
+        "svr_inside": difference("r04_svr_standardized", inside),
+        "polynomial": difference("r02_polynomial", everywhere),
+        "polynomial_inside": difference("r02_polynomial", inside),
+        "polynomial_outside": difference("r02_polynomial", ~inside),
+        "scales": difference("r03_gpr", everywhere), "scales_inside": difference("r03_gpr", inside),
+        "planned": difference("r02_polynomial", everywhere, other="r03_gpr"),
+        "planned_inside": difference("r02_polynomial", inside, other="r03_gpr"),
         "stress_sd": training[OUTPUT].std(ddof=0),
         "at_limit": (np.sum(np.abs(svr.dual_coef_) >= svr.C * (1 - 1e-6)), len(svr.support_)),
-        "standardized": mse_difference(simulated, predicted["r04_svr_standardized"], best, seed=0),
-        "ard": mse_difference(simulated, best, predicted["r05_gpr_ard"], seed=0),
-        "ard_inside": mse_difference(simulated[inside], best[inside], predicted["r05_gpr_ard"][inside], seed=0),
         "wider_mse": error_metrics(simulated, wider_svr)["mse"],
-        "wider": mse_difference(simulated, wider_svr, best, seed=0),
-        "high": (len(too_low), high.sum(), too_low.min(), too_low.max()),
+        "high": (len(too_low), high.sum(), too_low.min(), too_low.max(), (high & ~inside).sum()),
         "first_test": error_metrics(first_test[OUTPUT], predict(first, first_test))["mse"],
         "first_check": error_metrics(simulated, predict(first, check))["mse"],
         "first": mse_difference(simulated, predict(first, check), best, seed=0),
@@ -111,8 +120,9 @@ def question(r):
 def setup(r):
     """(simulator and data, models) as lists of (name, text)"""
     n_training, n_test, n_check = r["sizes"]
-    cfg, versions = r["cfg"], r["runs"]["r03_gpr"].info["versions"]
-    svr, polynomial, gpr, standardized, ard = (run.tuning["chosen"] for run in r["runs"].values())
+    cfg, versions = r["cfg"], r["runs"]["r05_gpr_ard"].info["versions"]
+    chosen = {label: run.tuning["chosen"] for label, run in r["runs"].items()}
+    svr, scales, first_svr = chosen["r04_svr_standardized"], chosen["r05_gpr_ard"]["length_scale"], chosen["r01_svr"]
     combinations = len(cfg.svr_C) * len(cfg.svr_epsilon) * len(cfg.svr_gamma)
     degrees = cfg.polynomial_degrees
     return [
@@ -120,78 +130,79 @@ def setup(r):
                       "rebuilt from the course material"),
         ("Output", "largest first principal stress in the membrane"),
         ("Inputs", "snow load (Gumbel); pre-stress of membrane, edge and support cables, Young's modulus "
-                   "(lognormal); Poisson's ratio (uniform); standardised for all models"),
+                   "(lognormal); Poisson's ratio (uniform); all standardised"),
         ("Design", f"{n_training + n_test} points (the budget), optimised Latin hypercube (seed "
                    f"{r['design']['seed']}): {n_training} training, {n_test} test"),
-        ("Check points", f"{n_check:,} random points from the input distributions (seed {r['plan'].check_data.seed})"),
+        ("Check points", f"{n_check:,} random points of the inputs (seed {r['plan'].check_data.seed})"),
         ("Software", f"scikit-learn {versions['scikit-learn']}, Python {versions['python']}; seed {r['plan'].seed}"),
     ], [
-        ("SVR", f"RBF kernel; best of {combinations} settings: C = {svr['C']:g}, ε = {svr['epsilon']:g}, "
-                f"γ = {svr['gamma']:g}; C and ε in kPa"),
-        ("SVR †", f"same grid, but C and ε in standard deviations of the stress: "
-                  f"C = {standardized['C']:g}, ε = {standardized['epsilon']:g}, γ = {standardized['gamma']:g}"),
-        ("Polynomial", f"least squares; best of the degrees {degrees[0]} to {degrees[-1]}: {polynomial['degree']}"),
+        ("SVR", f"RBF kernel, standardised stress; best of {combinations} settings: C = {svr['C']:g}, "
+                f"ε = {svr['epsilon']:g} (standard deviations), γ = {svr['gamma']:g}"),
+        ("Polynomial", f"least squares; best of the degrees {degrees[0]} to {degrees[-1]}: "
+                       f"{chosen['r02_polynomial']['degree']}"),
         ("Tuning", f"SVR, polynomial: {cfg.cv_folds}-fold cross-validation"),
-        ("GPR", f"RBF kernel + noise term, maximum likelihood, {cfg.gpr_restarts} restarts; length scale "
-                f"{gpr['length_scale']:.1f} for all inputs"),
-        ("GPR †", f"one length scale per input, from {ard['length_scale']['sigma_mem']:.1f} (pre-stress of the "
-                  f"membrane) to {ard['length_scale']['nu_mem']:.0f} (Poisson's ratio)"),
+        ("GPR", f"RBF kernel + noise term, maximum likelihood, {cfg.gpr_restarts} restarts; one length scale per input, "
+                f"from {scales['sigma_mem']:.1f} (pre-stress of the membrane) to {scales['nu_mem']:.0f} (Poisson's ratio)"),
+        ("First report", f"SVR with the stress in kPa: C = {first_svr['C']:g}, ε = {first_svr['epsilon']:g}, "
+                         f"γ = {first_svr['gamma']:g}; GPR with one length scale for all inputs: "
+                         f"{chosen['r03_gpr']['length_scale']:.1f}"),
     ]
 
 
 def comparison(r):
-    """Header and rows of the main table; the best value of each column in bold."""
+    """Header and {group: rows} of the main table; the best value of each column in bold."""
     n_training, n_test, n_check = r["sizes"]
     header = ["Model", f"Training ({n_training})", f"Test ({n_test})", f"All ({n_check:,})",
               f"Inside ({r['n_inside']})", f"Outside ({n_check - r['n_inside']})", "RMSE", "Max. error"]
     columns = [("training", "mse"), ("test", "mse"), ("check", "mse"), ("check_inside_training_range", "mse"),
                ("check_outside_training_range", "mse"), ("check", "rmse"), ("check", "max_error")]
-    values = np.array([[run.metrics[part][key] for part, key in columns] for run in r["runs"].values()])
-    digits = [0, 0, 0, 0, 0, 1, 0]
-    rows = [[name, *(f"**{value:.{d}f}**" if value == lowest else f"{value:.{d}f}"
-                     for value, lowest, d in zip(line, values.min(axis=0), digits, strict=True))]
-            for name, line in zip(MODELS.values(), values, strict=True)]
-    return header, rows
+    values = {label: [run.metrics[part][key] for part, key in columns] for label, run in r["runs"].items()}
+    lowest, digits = np.min(list(values.values()), axis=0), [0, 0, 0, 0, 0, 1, 0]
+    return header, {
+        group: [[name, *(f"**{value:.{d}f}**" if value == best else f"{value:.{d}f}"
+                         for value, best, d in zip(values[label], lowest, digits, strict=True))]
+                for label, name in models.items()] for group, models in GROUPS.items()}
 
 
 def findings(r):
-    svr, gpr, standardized, ard = (r["runs"][label].metrics for label in
-                                   ("r01_svr", "r03_gpr", "r04_svr_standardized", "r05_gpr_ard"))
     inside, (at_limit, n_vectors) = "check_inside_training_range", r["at_limit"]
+    check = {label: run.metrics["check"]["mse"] for label, run in r["runs"].items()}
+    in_range = {label: run.metrics[inside]["mse"] for label, run in r["runs"].items()}
     return [
-        ("Of the three planned models, the Gaussian process has the smallest MSE, but the polynomial is about as good.",
-         f"The difference of {r['polynomial']['difference']:.0f} kPa² has a 95 % bootstrap interval from "
-         f"{interval(r['polynomial'])}, so the hypothesis is not shown against the polynomial. Inside the training "
-         f"range the Gaussian process is better (difference {r['polynomial_inside']['difference']:.0f}, interval "
-         f"{interval(r['polynomial_inside'])}); the {r['sizes'][2] - r['n_inside']} points outside "
-         "do not decide it."),
-        ("The support vector regression is far behind because the stress was not scaled, not because of the method.",
-         f"C limits how strongly one training point can pull on the curve, in the unit of the output. The largest C of "
-         f"the grid, 1000 kPa, is only {1000 / r['stress_sd']:.1f} standard deviations of the stress, so the model "
-         f"underfits: {at_limit} of the {n_vectors} support vectors are at this limit. With the same grid and a "
-         f"standardised stress, the MSE falls from {svr['check']['mse']:.0f} to {standardized['check']['mse']:.0f} kPa², "
-         f"with a wider grid to {r['wider_mse']:.0f}. The Gaussian process is not shown to be better than either "
-         f"(intervals {interval(r['standardized'])} and {interval(r['wider'])})."),
-        ("The Gaussian process gets better with one length scale per input, but only inside the training range.",
+        ("The Gaussian process is the best model inside the training range; over all check points this is not shown.",
+         f"Inside, its MSE is {in_range['r05_gpr_ard']:.0f}, against {in_range['r04_svr_standardized']:.0f} for the SVR "
+         f"(difference {r['svr_inside']['difference']:.0f}, 95 % bootstrap interval {interval(r['svr_inside'])}) and "
+         f"{in_range['r02_polynomial']:.0f} for the polynomial ({r['polynomial_inside']['difference']:.0f}, "
+         f"{interval(r['polynomial_inside'])}). Over all points it also has the smallest MSE, but the intervals of the "
+         f"differences contain 0 ({interval(r['svr'])} and {interval(r['polynomial'])}). On the "
+         f"{r['sizes'][2] - r['n_inside']} points outside, the polynomial is better."),
+        ("The support vector regression needs a standardised stress.",
+         "C limits how strongly one training point can pull on the curve, in the unit of the output. In the first report, "
+         f"the largest C, 1000 kPa, was only {1000 / r['stress_sd']:.1f} standard deviations of the stress, so "
+         f"the model underfits: {at_limit} of the {n_vectors} support vectors are at this limit. With the same grid and a "
+         f"standardised stress, the MSE falls from {check['r01_svr']:.0f} to {check['r04_svr_standardized']:.0f} kPa², with "
+         f"a wider grid to {r['wider_mse']:.0f}."),
+        ("The Gaussian process needs one length scale per input.",
          "With one for all, it assumes that the stress depends equally smoothly on every input. In fact it depends least "
          "smoothly on the pre-stress of the membrane and the edge cables, and hardly at all on Poisson's ratio. Inside the "
-         f"range the MSE falls from {gpr[inside]['mse']:.0f} to {ard[inside]['mse']:.0f} (difference "
-         f"{r['ard_inside']['difference']:.0f}, interval {interval(r['ard_inside'])}). Over all check points the gain is not "
-         f"shown (interval {interval(r['ard'])}), and outside the range the polynomial is better."),
+         f"range the MSE falls from {in_range['r03_gpr']:.0f} to {in_range['r05_gpr_ard']:.0f} (interval of the difference "
+         f"{interval(r['scales_inside'])}); over all check points the gain is not shown ({interval(r['scales'])})."),
     ]
 
 
 def distribution(r):
     """Table of the stress distribution, table of the fits, findings."""
-    metrics = r["runs"]["r03_gpr"].metrics
+    run = r["runs"]["r05_gpr_ard"]
+    metrics = run.metrics
     drawn, checked, simulated = (metrics["stress_distribution"][key] for key in
                                  ("monte_carlo_predicted", "check_predicted", "check_simulated"))
-    ard = r["runs"]["r05_gpr_ard"].metrics["stress_distribution"]["monte_carlo_predicted"]
+    first = r["runs"]["r03_gpr"].metrics["stress_distribution"]["monte_carlo_predicted"]
+    noise = np.sqrt(run.tuning["chosen"]["noise_level"]) * r["stress_sd"]
     stresses = [[name, *(f"{part[key]:.0f}" for part in (drawn, checked, simulated))]
                 for key, name in STATISTICS.items()]
     fits = [[name.replace("_shifted", " with a shift").capitalize(), str(fit["k"]), f"{fit['aic']:.1f}",
              f"{fit['delta_aic']:.1f}"] for name, fit in metrics["distribution_fits"].items()]
-    coverage, (low, n_high, smallest, largest) = metrics["interval_coverage"], r["high"]
+    coverage, (low, n_high, smallest, largest, n_high_outside) = metrics["interval_coverage"], r["high"]
     second = metrics["distribution_fits"]["gamma_shifted"]["delta_aic"]
     quantiles = max(abs(checked[key] - simulated[key]) for key in STATISTICS if key.startswith("q"))
     return (["Stress [kPa]", "GPR, all", "GPR, check", "Kratos, check"], stresses), \
@@ -201,21 +212,21 @@ def distribution(r):
         ("Surrogate and simulator agree on the distribution.",
          f"On the {simulated['n']:,} check points their means differ by "
          f"{abs(checked['mean'] - simulated['mean']):.1f} kPa and the quantiles in the table by at most "
-         f"{quantiles:.0f} kPa. The Gaussian process with one length scale per input gives nearly the same "
-         f"distribution for the 10,000 inputs (mean {ard['mean']:.0f}, standard deviation {ard['sd']:.0f}, 95 % between "
-         f"{ard['q0.025']:.0f} and {ard['q0.975']:.0f} kPa)."),
-        ("The Gaussian process does not know where it extrapolates badly.",
-         f"Its 95 % prediction intervals contain {100 * coverage['check_inside_training_range']:.1f} % of the "
-         f"simulated stresses inside the training range, but only "
-         f"{100 * coverage['check_outside_training_range']:.0f} % outside. It predicts {low} of the {n_high} "
-         f"stresses above 7000 kPa too low, by {smallest:.0f} to {largest:.0f} kPa."),
+         f"{quantiles:.0f} kPa. With one length scale for all inputs, the Gaussian process gives nearly the same "
+         f"distribution (95 % between {first['q0.025']:.0f} and {first['q0.975']:.0f} kPa)."),
+        ("The highest stresses are predicted too low.",
+         f"This holds for {'all' if low == n_high else f'{low} of the'} {n_high} simulated stresses above 7000 kPa, by {smallest:.0f} to {largest:.0f} kPa; "
+         f"{n_high_outside} of these points lie outside the training range. The 95 % prediction intervals contain "
+         f"{100 * coverage['check_outside_training_range']:.0f} % of the stresses outside the range and "
+         f"{100 * coverage['check_inside_training_range']:.1f} % inside. There they are too wide: the noise term is at its "
+         f"lower limit, {noise:.0f} kPa, although the simulator has no noise."),
         ("A lognormal distribution with a shift fits the predicted stresses best.",
          f"A gamma distribution with a shift is close (ΔAIC = {second:.1f}). Both are clearly better than the same "
          "distributions without a shift.")]
 
 
 def changes(r):
-    gpr, first = r["runs"]["r03_gpr"].metrics, r["first"]
+    gpr, first = r["runs"]["r05_gpr_ard"].metrics, r["first"]
     return [
         ("The design was too narrow.",
          "A formula had one square root too many, so the lognormal inputs varied about 30 % less than they should. "
@@ -227,9 +238,11 @@ def changes(r):
         ("The AIC did not measure the fit.",
          "It used only the mean of each distribution, so lognormal and gamma differed only by the penalty for one "
          "parameter. Now it uses the likelihood."),
-        ("Two models were not at their best.",
-         "The first report used the same settings as the planned models here: an unscaled stress for the support vector "
-         "regression, which was the worst model there as well, and one length scale for the Gaussian process."),
+        ("Two models had poor settings.",
+         "The stress was not scaled for the support vector regression, and the Gaussian process had one length scale for "
+         "all inputs. The comparison was planned with these settings and gives the same answer as page 1: the Gaussian "
+         f"process is better than the polynomial inside the training range (interval {interval(r['planned_inside'])}), over "
+         f"all check points it is not shown ({interval(r['planned'])})."),
         ("The simulator is new.",
          "In the course, the lecturers ran their own Kratos model. The rebuilt one gives all 200 stresses of the "
          "course with an error of at most 0.5 kPa. This made the check points possible, beyond the budget of the course."),
@@ -238,13 +251,12 @@ def changes(r):
 
 LIMITS = (
     "All results rest on one design, one split and one set of check points; the bootstrap intervals cover only the "
-    "choice of the check points. The models marked † and the wider grid were tried after the results of the planned models were known. The probability that the stress exceeds the strength of the membrane is still open: "
+    "choice of the check points. The improved settings were chosen on the training points, but tried only after the results of the planned models were known. The probability that the stress exceeds the strength of the membrane is still open: "
     "it needs more simulations with high stresses, where the surrogate is too low. One simulation takes only about "
     "0.3 s, so a surrogate is not really needed here. That makes this a good test case: the models can be checked "
     "against 1,000 real simulations.")
 NOTE = ("MSE and RMSE of the stress in kPa² and kPa; bold = best. Inside / outside: check points inside the range of the "
-        "training data in all six inputs, or outside in at least one. † Added after the results of the three planned "
-        "models were known.")
+        "training data in all six inputs, or outside in at least one.")
 STRESS_NOTE = "All: 10,000 random inputs. Check: the 1,000 of them that were also simulated with Kratos."
 FIT_NOTE = "Maximum likelihood fits to the 10,000 predicted stresses; a smaller AIC is better."
 CAPTIONS = {"errors": "Errors on the check points: simulated minus predicted stress. The stresses are around 5300 kPa.",
@@ -258,13 +270,19 @@ def tex(text):
     """Plain text with **bold** -> LaTeX."""
     text = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", text)
     for old, new in {" %": r"\,\%", "²": r"$^2$", "·": r"\textperiodcentered{}", "Δ": r"$\Delta$",
-                     "ε": r"$\varepsilon$", "γ": r"$\gamma$", " = ": "~=~", "−": "$-$", "†": r"\textsuperscript{\dag}"}.items():
+                     "ε": r"$\varepsilon$", "γ": r"$\gamma$", " = ": "~=~", "−": "$-$"}.items():
         text = text.replace(old, new)
     return text
 
 
 def tex_lines(rows):
     return "\n".join(" & ".join(tex(cell) for cell in row) + r" \\" for row in rows)
+
+
+def tex_groups(groups):
+    """The rows of every group under its name."""
+    return "\n\\addlinespace[3pt]\n".join(
+        rf"\multicolumn{{8}}{{@{{}}l}}{{\textit{{{tex(name)}}}}} \\" + "\n" + tex_lines(rows) for name, rows in groups.items())
 
 
 def tex_header(cells):
@@ -326,7 +344,7 @@ def latex(r):
 \cmidrule(lr){{2-3}}\cmidrule(lr){{4-6}}\cmidrule(l){{7-8}}
 {tex_header(header)}
 \midrule
-{tex_lines(rows)}
+{tex_groups(rows)}
 \bottomrule
 \end{{tabular}}
 
@@ -344,7 +362,7 @@ def latex(r):
 
 \newpage
 {{\LARGE\bfseries\color{{accent}} From the Best Model to the Stress Distribution}}\par\vspace{{2pt}}
-{{\small Gaussian process regression, the best of the three planned models \textperiodcentered{{}} 10,000 random inputs from their distributions}}
+{{\small Gaussian process regression with one length scale per input \textperiodcentered{{}} 10,000 random inputs from their distributions}}
 
 \head{{Stress distribution}}
 \begin{{minipage}}[c]{{0.52\linewidth}}\centering
@@ -409,7 +427,7 @@ def markdown(r):
         "## Question", question(r),
         "## Setup", md_table(["Simulator and data", ""], data).replace("---:", "---"),
         md_table(["Models", ""], models).replace("---:", "---"),
-        "## Comparison of the models", md_table(header, rows), NOTE,
+        "## Comparison of the models", *(text for name, group in rows.items() for text in (f"**{name}**", md_table(header, group))), NOTE,
         "## Findings", *texts(findings(r)), md_figure("errors"), CAPTIONS["errors"],
         "## Stress distribution", md_figure("stress_distribution"), CAPTIONS["stress_distribution"],
         md_table(*stresses), STRESS_NOTE, md_table(*fits), FIT_NOTE, *texts(distribution_findings),

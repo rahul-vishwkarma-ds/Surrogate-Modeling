@@ -6,7 +6,7 @@ Anirudh Parameswaran, Rahul Vishwkarma and Harsh Yadav.
 How large does the stress in a garden sun sail get under a snow load, if load, pre-stress and material are uncertain? A
 finite element model answers this for one set of inputs. The budget of the course was 200 runs of this model, so the
 inputs of these runs were chosen with an optimized Latin hypercube, which covers all six inputs evenly with few points.
-Machine learning models learn the stress from 160 of the runs. The best of the planned models then predicts it for
+Machine learning models learn the stress from 160 of the runs. The best model then predicts it for
 10 000 random inputs in a tenth of a second, which gives the whole distribution of the stress.
 
 ![First principal stress in the membrane at the mean inputs](report/figures/sail.png)
@@ -19,34 +19,35 @@ course, and no model was trained or tuned on them.
 
 | Model | MSE [kPa²] | RMSE [kPa] | Largest error [kPa] | MSE on 40 test points of the design |
 |---|---|---|---|---|
-| Support vector regression | 8633 | 92.9 | 847 | 5550 |
+| Support vector regression | 834 | 28.9 | 485 | 273 |
 | Polynomial of degree 2 | 637 | 25.2 | **205** | 399 |
-| Gaussian process | 582 | 24.1 | 328 | 307 |
-| Support vector regression, standardized stress (added later) | 834 | 28.9 | 485 | 273 |
-| Gaussian process, one length scale per input (added later) | **532** | **23.1** | 303 | **157** |
+| **Gaussian process** | **532** | **23.1** | 303 | **157** |
+| *With the settings of the first report:* | | | | |
+| Support vector regression, stress in kPa | 8633 | 92.9 | 847 | 5550 |
+| Gaussian process, one length scale for all inputs | 582 | 24.1 | 328 | 307 |
 
 ![Errors on the check points](report/figures/errors.png)
 
-- **Of the three planned models, the Gaussian process has the smallest MSE, but the polynomial is about as good.** The
-  difference of 56 kPa² has a 95 % bootstrap interval from −218 to 265, so these points do not show which one is better
-  overall. Inside the range of the training data, the Gaussian process is better (difference 172, interval 115 to 233).
-  The 47 points outside of it do not decide it.
-- **The support vector regression is far behind because its stress was not scaled, not because of the method.** `C`
-  limits how strongly one training point can pull on the curve, in the unit of the output. The largest `C` of the
-  original grid, 1000 kPa, is only 1.6 standard deviations of the stress, so the model underfits. With the same grid and
-  a standardized stress, the MSE falls from 8633 to 834 kPa², with a wider grid to 608: about as good as the other two
-  planned models. This was found after the results of the three planned models were known.
-- **The Gaussian process gets better with one length scale per input, but only inside the training range.** With one for
-  all, as in the original analysis, it assumes that the stress depends equally smoothly on every input. Inside the
-  range, the MSE falls from 352 to 202 kPa² (difference 150, interval 99 to 204). Over all check points the gain is not
-  shown (interval −225 to 255), and outside the range the polynomial is better than this model. It was added later as
-  well.
-- **95 % of the maximal stresses lie between 4238 and 6649 kPa** (mean 5306, SD 618, from the planned Gaussian process).
-  On the check points, the Gaussian process and the simulator give means that differ by 1 kPa and quantiles that differ
-  by less than 15 kPa.
-- **The Gaussian process does not know where it extrapolates badly.** Its 95 % prediction intervals contain 98.5 % of the
-  simulated stresses inside the training range, but only 87 % outside of it. It predicts 6 of the 7 stresses above
-  7000 kPa too low, by 77 to 328 kPa.
+- **The Gaussian process is the best model inside the range of the training data; over all check points this is not
+  shown.** Inside, its MSE is 202 kPa², against 368 for the support vector regression (difference 166, 95 % bootstrap
+  interval 99 to 243) and 524 for the polynomial (322, 247 to 402). Over all points it also has the smallest MSE, but
+  the intervals of the differences contain 0 (−26 to 747 and −152 to 317). On the 47 points outside, the polynomial is
+  better.
+- **The support vector regression needs a standardized stress.** `C` limits how strongly one training point can pull on
+  the curve, in the unit of the output. In the first report, the largest `C`, 1000 kPa, was only 1.6 standard deviations of
+  the stress, so the model underfits. With the same grid and a standardized stress, the MSE falls from 8633 to 834 kPa²,
+  with a wider grid to 608.
+- **The Gaussian process needs one length scale per input.** With one for all, it assumes that the stress depends equally
+  smoothly on every input. Inside the training range, the MSE falls from 352 to 202 kPa² (interval of the difference 99 to
+  204). Over all check points the gain is not shown (−225 to 255).
+- **95 % of the maximal stresses lie between 4231 and 6656 kPa** (mean 5305, SD 618). On the check points, the Gaussian
+  process and the simulator give means that differ by 2 kPa and quantiles that differ by less than 30 kPa.
+- **The highest stresses are predicted too low**: all 7 above 7000 kPa, by 32 to 303 kPa. Inside the training range, the
+  95 % prediction intervals are too wide (they contain 99.6 % of the stresses), outside they contain 94 %.
+
+The comparison was planned with the settings of the first report. The better settings were chosen on the training points,
+but tried only after those results were known. The planned comparison gives the same answer: the Gaussian process is better
+than the polynomial inside the training range (interval 115 to 233), over all points it is not shown (−218 to 265).
 
 ![Distribution of the maximal stress](report/figures/stress_distribution.png)
 
@@ -58,18 +59,20 @@ All tables and figures: [`notebooks/02_results.ipynb`](notebooks/02_results.ipyn
 
 ### Changes since the first report
 
-The [first report](archive/Report_Computer_Experiment.pdf) and the original code are in
-[`archive/`](archive/README.md). (The title of the report says "solar sail"; the structure is a sun sail, a shade
-canopy.) They contain two errors, which are corrected here:
+The [first report](archive/Report_Computer_Experiment.pdf) and the original code are in [`archive/`](archive/README.md).
+(The title of the report says "solar sail"; the structure is a sun sail, a shade canopy.) They contain four errors or
+weak points, which are corrected here:
 
 1. **The design was too narrow.** A formula had one square root too many, so the lognormal inputs varied about 30 % less
    than they should. The stress distribution hardly changes with the right design (report: mean 5312, SD 610 kPa), but
    the model looked too accurate: the report gives a test MSE of 80 kPa², but on the check points above, the same model
-   has 731 kPa². With the right design it is 307 and 582. That the new model is really better on the check points is not
-   shown: the interval of the difference (−44 to 319) contains 0.
+   has 731 kPa². With the right design and the better settings it is 157 and 532. That the new model is really better on
+   the check points is not shown: the interval of the difference (−120 to 459) contains 0.
 2. **The AIC did not measure the fit.** It used only the mean of each distribution, so gamma and lognormal differed only by
    the penalty for one parameter. With the likelihood, a shifted lognormal distribution fits the predicted stresses
-   best; a shifted gamma distribution is close (ΔAIC 2.9).
+   best; a shifted gamma distribution is close (ΔAIC 1.4).
+3. **The support vector regression had an unscaled stress**, see above.
+4. **The Gaussian process had one length scale for all six inputs**, see above.
 
 ## Method
 
@@ -78,7 +81,7 @@ canopy.) They contain two errors, which are corrected here:
 | Inputs | snow load (Gumbel), pre-stress of membrane, edge and support cables and Young's modulus (lognormal), Poisson's ratio (uniform) | `configs/inputs.yaml` |
 | Design | 200 points, the budget of the course: Latin hypercube, spread out by a genetic algorithm | `configs/design.yaml` |
 | Simulator | static, geometrically nonlinear finite element model in Kratos Multiphysics; output: largest first principal Cauchy stress in the membrane | `configs/simulator.yaml` |
-| Models | support vector regression (stress in kPa or standardized) and polynomial (tuned by 5-fold cross-validation), Gaussian process with one length scale, or one per input (maximum likelihood); 160 training and 40 test points | `configs/model.yaml` |
+| Models | support vector regression for a standardized stress and polynomial (tuned by 5-fold cross-validation), Gaussian process with one length scale per input (maximum likelihood); 160 training and 40 test points | `configs/model.yaml` |
 | Evaluation | 1000 simulated check points; their MSE decides, as fixed before the results were known | `configs/evaluation.yaml` |
 | Uncertainty | 10 000 random inputs through the best model; lognormal and gamma fits, compared by AIC | |
 
@@ -113,15 +116,15 @@ from sunsail_uq.surrogates import predict
 
 points = pd.DataFrame({"f_mem": [0.4], "sigma_mem": [4000], "E_mem": [600_000], "nu_mem": [0.4],
                        "sigma_edg": [353_678], "sigma_sup": [400_835]})   # kPa
-model = Run("experiments/01_surrogate_comparison/r03_gpr").load_model()
-mean, sd = predict(model, points, return_std=True)   # 5229 and 21 kPa; the simulator gives 5227
+model = Run("experiments/01_surrogate_comparison/r05_gpr_ard").load_model()
+mean, sd = predict(model, points, return_std=True)   # 5223 and 20 kPa; the simulator gives 5227
 ```
 
 ## Reproduce
 
 ```bash
 # metrics and plots of a trained model (seconds)
-python scripts/evaluate.py experiments/01_surrogate_comparison/r03_gpr
+python scripts/evaluate.py experiments/01_surrogate_comparison/r05_gpr_ard
 
 # train and evaluate all five models again, into a new folder (about a minute)
 python scripts/run_hypothesis.py experiments/01_surrogate_comparison --out repeat
