@@ -21,7 +21,7 @@ def write_plan(folder, **changes):
 def test_the_runs_of_the_project_differ_only_in_the_surrogate():
     assert {label: run.model for label, run in PLAN.runs.items()} == {
         "r01_svr": {"surrogate": "svr"}, "r02_polynomial": {"surrogate": "polynomial"},
-        "r03_gpr": {"surrogate": "gpr"}}
+        "r03_gpr": {"surrogate": "gpr"}, "r04_svr_standardized": {"surrogate": "svr_standardized"}}
 
 
 def test_the_training_data_of_the_project_respects_the_limit_of_the_course():

@@ -5,7 +5,7 @@ project; the regression tests compare the package with it.
 
 | File | What it is |
 |---|---|
-| `Report_Computer_Experiment.pdf` | The project report by Rahul Vishwkarma |
+| `Report_Computer_Experiment.pdf` | The project report by Rahul Vishwkarma; corrected results: [`report/01_surrogate_comparison/01_surrogate_comparison_report.pdf`](../report/01_surrogate_comparison/01_surrogate_comparison_report.pdf) |
 | `Project_2_Presentation_Computer_Experiment.pdf` | The slides of the group |
 | `README_original.md` | The first README of the repository |
 | `Week_5_Surrogate_model_fitting.ipynb` | The notebook that was handed in: three models, Monte Carlo, distribution fits |

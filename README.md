@@ -4,22 +4,25 @@ Course project "Computer Experiments" (Case Studies II), TU Dortmund University,
 Anirudh Parameswaran, Rahul Vishwkarma and Harsh Yadav.
 
 How large does the stress in a garden sun sail get under a snow load, if load, pre-stress and material are
-uncertain? A finite element model answers this for one set of inputs. Here, three machine learning models learn its
-answers from 160 simulations. The best one then predicts the stress for 10 000 random inputs in a tenth of a second,
-which gives the whole distribution of the stress.
+uncertain? A finite element model answers this for one set of inputs. The budget of the course was 200 runs of this
+model, so the inputs of these runs were chosen with an optimized Latin hypercube, which covers all six inputs evenly with
+few points. Machine learning models learn the stress from 160 of the runs. The best one then predicts it for 10 000
+random inputs in a tenth of a second, which gives the whole distribution of the stress.
 
 ![First principal stress in the membrane at the mean inputs](report/figures/sail.png)
 
 ## Results
 
-Error of the three models on 1000 simulated check points, drawn from the real distribution of the inputs. The stresses
-are around 5300 kPa:
+Error of the models on 1000 simulated check points, drawn from the real distribution of the inputs. The stresses are
+around 5300 kPa. The check points are outside the budget: they became possible when the simulator was rebuilt after the
+course, and no model was trained or tuned on them.
 
 | Model | MSE [kPa²] | RMSE [kPa] | Largest error [kPa] | MSE on 40 test points of the design |
 |---|---|---|---|---|
 | Support vector regression | 8633 | 92.9 | 847 | 5550 |
-| Polynomial of degree 2 | 637 | 25.2 | 205 | 399 |
-| **Gaussian process** | **582** | **24.1** | 328 | **307** |
+| Polynomial of degree 2 | 637 | 25.2 | **205** | 399 |
+| **Gaussian process** | **582** | **24.1** | 328 | 307 |
+| Support vector regression, standardized stress (added later) | 834 | 28.9 | 485 | **273** |
 
 ![Errors on the check points](report/figures/errors.png)
 
@@ -27,8 +30,11 @@ are around 5300 kPa:
   95 % bootstrap interval from −218 to 265, so these points do not show which one is better overall. Inside the range of
   the training data, the Gaussian process is better (difference 172, interval 115 to 233). The 47 points outside of it do
   not decide it.
-- **The support vector regression is far behind**, mostly because its tuning grid ends at `C = 1000`, as in the original
-  analysis. With `C = 100 000` its MSE is 988 kPa².
+- **The support vector regression is far behind because its stress was not scaled, not because of the method.** `C` limits
+  how strongly one training point can pull on the curve, in the unit of the output. The largest `C` of the original grid,
+  1000 kPa, is only 1.6 standard deviations of the stress, so the model underfits. With the same grid and a standardized
+  stress, the MSE falls from 8633 to 834 kPa², with a wider grid to 608: about as good as the other two. This was found
+  after the results of the three planned models were known.
 - **95 % of the maximal stresses lie between 4238 and 6649 kPa** (mean 5306, SD 618). On the check points, the
   Gaussian process and the simulator give means that differ by 1 kPa and quantiles that differ by less than 15 kPa.
 - **The Gaussian process does not know where it extrapolates badly.** Its 95 % prediction intervals contain 98.5 % of the
@@ -39,13 +45,15 @@ are around 5300 kPa:
 
 There is one design and one split into training and test data, so small differences mean nothing.
 
+On two pages: [report on this experiment](report/01_surrogate_comparison/01_surrogate_comparison_report.pdf)
+([Markdown](report/01_surrogate_comparison/01_surrogate_comparison_report.md)).
 All tables and figures: [`notebooks/02_results.ipynb`](notebooks/02_results.ipynb).
 
-### Changes since the report
+### Changes since the first report
 
-The [report](archive/Report_Computer_Experiment.pdf) and the original code are in [`archive/`](archive/README.md). (The
-title of the report says "solar sail"; the structure is a sun sail, a shade canopy.) They contain two errors, which are
-corrected here:
+The [first report](archive/Report_Computer_Experiment.pdf) and the original code are in
+[`archive/`](archive/README.md). (The title of the report says "solar sail"; the structure is a sun sail, a shade
+canopy.) They contain two errors, which are corrected here:
 
 1. **The design was too narrow.** A formula had one square root too many, so the lognormal inputs varied about 30 % less
    than they should. The stress distribution hardly changes with the right design (report: mean 5312, SD 610 kPa), but
@@ -61,9 +69,9 @@ corrected here:
 | Step | Choice | Settings |
 |---|---|---|
 | Inputs | snow load (Gumbel), pre-stress of membrane, edge and support cables and Young's modulus (lognormal), Poisson's ratio (uniform) | `configs/inputs.yaml` |
-| Design | 200 points: Latin hypercube, spread out by a genetic algorithm | `configs/design.yaml` |
+| Design | 200 points, the budget of the course: Latin hypercube, spread out by a genetic algorithm | `configs/design.yaml` |
 | Simulator | static, geometrically nonlinear finite element model in Kratos Multiphysics; output: largest first principal Cauchy stress in the membrane | `configs/simulator.yaml` |
-| Models | support vector regression and polynomial (tuned by 5-fold cross-validation), Gaussian process (maximum likelihood); 160 training and 40 test points | `configs/model.yaml` |
+| Models | support vector regression (stress in kPa or standardized) and polynomial (tuned by 5-fold cross-validation), Gaussian process (maximum likelihood); 160 training and 40 test points | `configs/model.yaml` |
 | Evaluation | 1000 simulated check points; their MSE decides, as fixed before the results were known | `configs/evaluation.yaml` |
 | Uncertainty | 10 000 random inputs through the best model; lognormal and gamma fits, compared by AIC | |
 
@@ -108,11 +116,14 @@ mean, sd = predict(model, points, return_std=True)   # 5229 and 21 kPa; the simu
 # metrics and plots of a trained model (seconds)
 python scripts/evaluate.py experiments/01_surrogate_comparison/r03_gpr
 
-# train and evaluate all three models again, into a new folder (about a minute)
+# train and evaluate all four models again, into a new folder (about a minute)
 python scripts/run_hypothesis.py experiments/01_surrogate_comparison --out repeat
 
 # one model with other settings
-python scripts/train.py --name svr_large_C --set surrogate=svr --set "svr_C=[100000]"
+python scripts/train.py --name svr_wider --set surrogate=svr_standardized --set "svr_C=[1000, 10000]"
+
+# the report again, from the records of the runs (the PDF needs pdflatex)
+python scripts/make_report.py
 
 # new data: 100 points, simulated in 4 processes (needs Kratos)
 python scripts/make_design.py data/sim/design_100 --design optimized_lhs --points 100 --seed 7
@@ -136,21 +147,22 @@ src/sunsail_uq/   the package
   design.py         optimized Latin hypercube, random points
   simulator.py      SunSailSimulator: six inputs -> stress (Kratos)
   datasets.py       load and save simulated points, training and test split
-  surrogates.py     the three models: tune, fit, predict
+  surrogates.py     the models: tune, fit, predict
   evaluation.py     errors, prediction intervals, comparison of two models
   uncertainty.py    stress distribution, fits, AIC
   experiments.py    HypothesisPlan, Run
   plotting.py       all figures
 configs/          default settings, one file per section
-scripts/          make_design.py, simulate.py, train.py, evaluate.py, run_hypothesis.py (all four)
+scripts/          make_design.py, simulate.py, train.py, evaluate.py, run_hypothesis.py (all four),
+                  make_report.py
 experiments/      one folder per plan (hypothesis.yaml), one run folder per model
 notebooks/        01 simulator, 02 results
 tests/            unit tests; regression tests against the course data and the original report
 data/             mesh/: the finite element mesh of the course; sim/: the simulated data sets
 docs/             course_model.md: what the course gives about the simulator, and what was inferred;
                   lecture_notes/, weekly_slides/: course material, by the lecturers and the student groups
-report/figures/   the figures of this page
-archive/          the original analysis, report and slides
+report/           one short report per experiment; figures/: the figures of this page and the report
+archive/          the original analysis, first report and slides
 ```
 
 A variant is a change on the command line or in a plan, not a new file: `--set KEY=VALUE`.
@@ -158,7 +170,7 @@ A variant is a change on the command line or in a plan, not a new file: `--set K
 ## Tests
 
 ```bash
-python -m pytest            # 85 tests, about 40 seconds
+python -m pytest            # 92 tests, about 50 seconds
 python -m pytest -m slow    # all 200 points of the course, and the whole chain of scripts: about a minute
 ruff check
 ```

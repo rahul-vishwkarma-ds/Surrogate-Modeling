@@ -46,4 +46,5 @@ extend-exclude = ["notebooks", "archive"]
 select = ["E", "F", "W", "I", "B", "UP"]   # pycodestyle, pyflakes, import order, bugbear, pyupgrade
 
 [tool.ruff.lint.per-file-ignores]
+"scripts/make_report.py" = ["E501"]   # LaTeX templates
 "scripts/{train,evaluate}.py" = ["E402"]   # matplotlib.use() before the plotting imports

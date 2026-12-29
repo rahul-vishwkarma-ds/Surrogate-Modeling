@@ -1,0 +1,39 @@
+surrogate: svr_standardized
+test_size: 0.2
+split_seed: 42
+cv_folds: 5
+cv_seed: 42
+svr_C:
+- 0.1
+- 1
+- 10
+- 100
+- 1000
+svr_epsilon:
+- 0.001
+- 0.01
+- 0.1
+- 0.5
+- 1
+svr_gamma:
+- scale
+- auto
+- 0.001
+- 0.01
+- 0.1
+- 1
+polynomial_degrees:
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+gpr_length_scale_bounds:
+- 0.001
+- 1000.0
+gpr_noise_level: 0.001
+gpr_noise_bounds:
+- 0.001
+- 100.0
+gpr_restarts: 10

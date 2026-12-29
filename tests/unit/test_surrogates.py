@@ -17,7 +17,7 @@ def data():
     return points.assign(**{OUTPUT: 3000 + points["sigma_mem"] / 2 + 900 * points["f_mem"]})
 
 
-@pytest.fixture(scope="module", params=["svr", "polynomial", "gpr"])
+@pytest.fixture(scope="module", params=["svr", "svr_standardized", "polynomial", "gpr"])
 def fitted(request, data):
     """(name, model, tuning), trained on the first 45 points."""
     cfg = ModelConfig.from_yaml(surrogate=request.param, **SMALL)
@@ -50,6 +50,17 @@ def test_only_the_gpr_gives_an_sd(fitted, data):
     else:
         with pytest.raises(TypeError):
             predict(model, data, return_std=True)
+
+
+@pytest.mark.parametrize("name, same", [("svr", False), ("svr_standardized", True)])
+def test_the_unit_of_the_stress(data, name, same):
+    """The settings of the svr are in the unit of the output: in Pa instead of kPa it is another model.
+    With a standardized output the unit does not matter, up to the tolerance of the solver (below 1 kPa)."""
+    cfg = ModelConfig.from_yaml(surrogate=name, **SMALL)
+    in_kpa, _ = fit_surrogate(data.head(45), cfg, seed=1)
+    in_pa, _ = fit_surrogate(data.head(45).assign(**{OUTPUT: 1000 * data[OUTPUT]}), cfg, seed=1)
+    difference = np.abs(predict(in_pa, data) / 1000 - predict(in_kpa, data)).max()
+    assert (difference < 1) == same
 
 
 @pytest.mark.parametrize("wrong", [{"svr_C": ["1e5"]}, {"svr_C": 1000}, {"polynomial_degrees": ["two"]}])
