@@ -3,11 +3,11 @@
 Course project "Computer Experiments" (Case Studies II), TU Dortmund University, winter term 2025/26.
 Anirudh Parameswaran, Rahul Vishwkarma and Harsh Yadav.
 
-How large does the stress in a garden sun sail get under a snow load, if load, pre-stress and material are
-uncertain? A finite element model answers this for one set of inputs. The budget of the course was 200 runs of this
-model, so the inputs of these runs were chosen with an optimized Latin hypercube, which covers all six inputs evenly with
-few points. Machine learning models learn the stress from 160 of the runs. The best one then predicts it for 10 000
-random inputs in a tenth of a second, which gives the whole distribution of the stress.
+How large does the stress in a garden sun sail get under a snow load, if load, pre-stress and material are uncertain? A
+finite element model answers this for one set of inputs. The budget of the course was 200 runs of this model, so the
+inputs of these runs were chosen with an optimized Latin hypercube, which covers all six inputs evenly with few points.
+Machine learning models learn the stress from 160 of the runs. The best of the planned models then predicts it for
+10 000 random inputs in a tenth of a second, which gives the whole distribution of the stress.
 
 ![First principal stress in the membrane at the mean inputs](report/figures/sail.png)
 
@@ -21,22 +21,29 @@ course, and no model was trained or tuned on them.
 |---|---|---|---|---|
 | Support vector regression | 8633 | 92.9 | 847 | 5550 |
 | Polynomial of degree 2 | 637 | 25.2 | **205** | 399 |
-| **Gaussian process** | **582** | **24.1** | 328 | 307 |
-| Support vector regression, standardized stress (added later) | 834 | 28.9 | 485 | **273** |
+| Gaussian process | 582 | 24.1 | 328 | 307 |
+| Support vector regression, standardized stress (added later) | 834 | 28.9 | 485 | 273 |
+| Gaussian process, one length scale per input (added later) | **532** | **23.1** | 303 | **157** |
 
 ![Errors on the check points](report/figures/errors.png)
 
-- **The Gaussian process has the smallest MSE, but the polynomial is about as good.** The difference of 56 kPa² has a
-  95 % bootstrap interval from −218 to 265, so these points do not show which one is better overall. Inside the range of
-  the training data, the Gaussian process is better (difference 172, interval 115 to 233). The 47 points outside of it do
-  not decide it.
-- **The support vector regression is far behind because its stress was not scaled, not because of the method.** `C` limits
-  how strongly one training point can pull on the curve, in the unit of the output. The largest `C` of the original grid,
-  1000 kPa, is only 1.6 standard deviations of the stress, so the model underfits. With the same grid and a standardized
-  stress, the MSE falls from 8633 to 834 kPa², with a wider grid to 608: about as good as the other two. This was found
-  after the results of the three planned models were known.
-- **95 % of the maximal stresses lie between 4238 and 6649 kPa** (mean 5306, SD 618). On the check points, the
-  Gaussian process and the simulator give means that differ by 1 kPa and quantiles that differ by less than 15 kPa.
+- **Of the three planned models, the Gaussian process has the smallest MSE, but the polynomial is about as good.** The
+  difference of 56 kPa² has a 95 % bootstrap interval from −218 to 265, so these points do not show which one is better
+  overall. Inside the range of the training data, the Gaussian process is better (difference 172, interval 115 to 233).
+  The 47 points outside of it do not decide it.
+- **The support vector regression is far behind because its stress was not scaled, not because of the method.** `C`
+  limits how strongly one training point can pull on the curve, in the unit of the output. The largest `C` of the
+  original grid, 1000 kPa, is only 1.6 standard deviations of the stress, so the model underfits. With the same grid and
+  a standardized stress, the MSE falls from 8633 to 834 kPa², with a wider grid to 608: about as good as the other two
+  planned models. This was found after the results of the three planned models were known.
+- **The Gaussian process gets better with one length scale per input, but only inside the training range.** With one for
+  all, as in the original analysis, it assumes that the stress depends equally smoothly on every input. Inside the
+  range, the MSE falls from 352 to 202 kPa² (difference 150, interval 99 to 204). Over all check points the gain is not
+  shown (interval −225 to 255), and outside the range the polynomial is better than this model. It was added later as
+  well.
+- **95 % of the maximal stresses lie between 4238 and 6649 kPa** (mean 5306, SD 618, from the planned Gaussian process).
+  On the check points, the Gaussian process and the simulator give means that differ by 1 kPa and quantiles that differ
+  by less than 15 kPa.
 - **The Gaussian process does not know where it extrapolates badly.** Its 95 % prediction intervals contain 98.5 % of the
   simulated stresses inside the training range, but only 87 % outside of it. It predicts 6 of the 7 stresses above
   7000 kPa too low, by 77 to 328 kPa.
@@ -71,7 +78,7 @@ canopy.) They contain two errors, which are corrected here:
 | Inputs | snow load (Gumbel), pre-stress of membrane, edge and support cables and Young's modulus (lognormal), Poisson's ratio (uniform) | `configs/inputs.yaml` |
 | Design | 200 points, the budget of the course: Latin hypercube, spread out by a genetic algorithm | `configs/design.yaml` |
 | Simulator | static, geometrically nonlinear finite element model in Kratos Multiphysics; output: largest first principal Cauchy stress in the membrane | `configs/simulator.yaml` |
-| Models | support vector regression (stress in kPa or standardized) and polynomial (tuned by 5-fold cross-validation), Gaussian process (maximum likelihood); 160 training and 40 test points | `configs/model.yaml` |
+| Models | support vector regression (stress in kPa or standardized) and polynomial (tuned by 5-fold cross-validation), Gaussian process with one length scale, or one per input (maximum likelihood); 160 training and 40 test points | `configs/model.yaml` |
 | Evaluation | 1000 simulated check points; their MSE decides, as fixed before the results were known | `configs/evaluation.yaml` |
 | Uncertainty | 10 000 random inputs through the best model; lognormal and gamma fits, compared by AIC | |
 
@@ -116,7 +123,7 @@ mean, sd = predict(model, points, return_std=True)   # 5229 and 21 kPa; the simu
 # metrics and plots of a trained model (seconds)
 python scripts/evaluate.py experiments/01_surrogate_comparison/r03_gpr
 
-# train and evaluate all four models again, into a new folder (about a minute)
+# train and evaluate all five models again, into a new folder (about a minute)
 python scripts/run_hypothesis.py experiments/01_surrogate_comparison --out repeat
 
 # one model with other settings
@@ -170,7 +177,7 @@ A variant is a change on the command line or in a plan, not a new file: `--set K
 ## Tests
 
 ```bash
-python -m pytest            # 92 tests, about 50 seconds
+python -m pytest            # 97 tests, about a minute
 python -m pytest -m slow    # all 200 points of the course, and the whole chain of scripts: about a minute
 ruff check
 ```

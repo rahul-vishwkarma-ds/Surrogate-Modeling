@@ -13,3 +13,5 @@ runs:
   # Added after the results of r01 to r03 were known, to find out why r01 is far behind: the same grid, but for a
   # standardized stress. Not part of the statement above.
   r04_svr_standardized: {model: {surrogate: svr_standardized}}
+  # Added later as well: r03 has one length scale for all inputs, this one has one per input.
+  r05_gpr_ard: {model: {surrogate: gpr_ard}}

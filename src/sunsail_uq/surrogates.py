@@ -3,10 +3,10 @@ surrogates.py
 =============
 The surrogate models: cheap approximations of the simulator, trained on simulated points.
 
-    cfg = ModelConfig.from_yaml(surrogate="gpr")          # or svr, svr_standardized, polynomial
+    cfg = ModelConfig.from_yaml(surrogate="gpr")          # or a key of SURROGATES
     model, tuning = fit_surrogate(training, cfg, seed=1)  # training: inputs and sigma_mem_max
     predict(model, points)                                # stresses in kPa
-    predict(model, points, return_std=True)               # gpr only: also the SD of each prediction
+    predict(model, points, return_std=True)               # gpr, gpr_ard: also the SD of each prediction
 
 A model is a scikit-learn pipeline that standardizes its inputs. tuning says what was chosen and why.
 """
@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+import numpy as np
 from sklearn.compose import TransformedTargetRegressor
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.gaussian_process import GaussianProcessRegressor
@@ -108,25 +109,42 @@ def _grid_search(pipeline, grid, scoring, x, y, cfg):
 
 
 def _fit_gpr(x, y, cfg, seed):
+    """As in the original analysis: one length scale for all inputs."""
+    return _maximize_likelihood(x, y, cfg, seed, start=1.0)
+
+
+def _fit_gpr_ard(x, y, cfg, seed):
+    """One length scale per input (automatic relevance determination): the stress may react faster to some
+    inputs than to others."""
+    model, tuning = _maximize_likelihood(x, y, cfg, seed, start=[1.0] * len(INPUT_NAMES))
+    chosen = tuning["chosen"]
+    chosen["length_scale"] = dict(zip(INPUT_NAMES, chosen["length_scale"], strict=True))
+    return model, tuning
+
+
+def _maximize_likelihood(x, y, cfg, seed, start):
     """Kernel parameters by maximum marginal likelihood, from several random starts."""
-    kernel = (ConstantKernel(1.0) * RBF(1.0, cfg.gpr_length_scale_bounds)
+    kernel = (ConstantKernel(1.0) * RBF(start, cfg.gpr_length_scale_bounds)
               + WhiteKernel(cfg.gpr_noise_level, cfg.gpr_noise_bounds))
     model = make_pipeline(StandardScaler(), GaussianProcessRegressor(
         kernel, n_restarts_optimizer=cfg.gpr_restarts, normalize_y=True, random_state=seed))
     with warnings.catch_warnings():
         # The noise level ends at its lower bound, and scikit-learn warns about it. The simulator has no
-        # noise: this term covers what a kernel with one common length scale cannot fit.
+        # noise: this term covers what the kernel cannot fit.
         warnings.filterwarnings("ignore", message=".*k2__noise_level is close to the specified lower",
                                 category=ConvergenceWarning)
+        if isinstance(start, list):   # the scale of an input that hardly matters ends at the upper bound
+            warnings.filterwarnings("ignore", message=".*length_scale is close to the specified upper",
+                                    category=ConvergenceWarning)
         model.fit(x, y)
     fitted = model[-1].kernel_
     return model, {
         "chosen": {"constant": float(fitted.k1.k1.constant_value),
-                   "length_scale": float(fitted.k1.k2.length_scale),
+                   "length_scale": np.asarray(fitted.k1.k2.length_scale).tolist(),
                    "noise_level": float(fitted.k2.noise_level)},
         "scoring": "log_marginal_likelihood",
         "log_marginal_likelihood": float(model[-1].log_marginal_likelihood_value_)}
 
 
 SURROGATES = {"svr": _fit_svr, "svr_standardized": _fit_svr_standardized, "polynomial": _fit_polynomial,
-              "gpr": _fit_gpr}
+              "gpr": _fit_gpr, "gpr_ard": _fit_gpr_ard}

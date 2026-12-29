@@ -30,9 +30,10 @@ How large does the stress in a garden sun sail get under a snow load, if load, p
 \midrule
 Simulator & static, geometrically nonlinear finite element model in Kratos 10.4.4, rebuilt from the course material \\
 Output & largest first principal stress in the membrane \\
-Inputs & snow load (Gumbel); pre-stress of membrane, edge and support cables, Young's modulus (lognormal); Poisson's ratio (uniform) \\
+Inputs & snow load (Gumbel); pre-stress of membrane, edge and support cables, Young's modulus (lognormal); Poisson's ratio (uniform); standardised for all models \\
 Design & 200 points (the budget), optimised Latin hypercube (seed 1): 160 training, 40 test \\
 Check points & 1,000 random points from the input distributions (seed 2) \\
+Software & scikit-learn 1.10.0, Python 3.12.3; seed 2025 \\
 \bottomrule
 \end{tabularx}
 \end{minipage}\hfill
@@ -41,12 +42,11 @@ Check points & 1,000 random points from the input distributions (seed 2) \\
 \multicolumn{2}{@{}l}{\textbf{\color{accent}Models}} \\
 \midrule
 SVR & RBF kernel; best of 150 settings: C~=~1000, $\varepsilon$~=~1, $\gamma$~=~0.01; C and $\varepsilon$ in kPa \\
-SVR \textsuperscript{\dag} & the same settings to choose from, but C and $\varepsilon$ in standard deviations of the stress: C~=~1000, $\varepsilon$~=~0.001, $\gamma$~=~0.01 \\
+SVR \textsuperscript{\dag} & same grid, but C and $\varepsilon$ in standard deviations of the stress: C~=~1000, $\varepsilon$~=~0.001, $\gamma$~=~0.01 \\
 Polynomial & least squares; best of the degrees 1 to 6: 2 \\
-Tuning & SVR and polynomial: 5-fold cross-validation on the training points \\
-GPR & RBF kernel + noise term, maximum likelihood, 10 restarts; length scale 10.8 \\
-Inputs & standardised for all models \\
-Software & scikit-learn 1.10.0, Python 3.12.3; seed 2025 \\
+Tuning & SVR, polynomial: 5-fold cross-validation \\
+GPR & RBF kernel + noise term, maximum likelihood, 10 restarts; length scale 10.8 for all inputs \\
+GPR \textsuperscript{\dag} & one length scale per input, from 4.5 (pre-stress of the membrane) to 1000 (Poisson's ratio) \\
 \bottomrule
 \end{tabularx}
 \end{minipage}
@@ -60,23 +60,24 @@ Software & scikit-learn 1.10.0, Python 3.12.3; seed 2025 \\
 \midrule
 Support vector regression & 6854 & 5550 & 8633 & 5258 & 77072 & 92.9 & 847 \\
 Polynomial regression & 363 & 399 & 637 & 524 & \textbf{2931} & 25.2 & \textbf{205} \\
-Gaussian process regression & 207 & 307 & \textbf{582} & \textbf{352} & 5243 & \textbf{24.1} & 328 \\
-SVR, standardised stress \textsuperscript{\dag} & \textbf{121} & \textbf{273} & 834 & 368 & 10290 & 28.9 & 485 \\
+Gaussian process regression & 207 & 307 & 582 & 352 & 5243 & 24.1 & 328 \\
+SVR, standardised stress \textsuperscript{\dag} & 121 & 273 & 834 & 368 & 10290 & 28.9 & 485 \\
+GPR, one length scale per input \textsuperscript{\dag} & \textbf{111} & \textbf{157} & \textbf{532} & \textbf{202} & 7218 & \textbf{23.1} & 303 \\
 \bottomrule
 \end{tabular}
 
 \vspace{2pt}
-MSE and RMSE of the stress in kPa$^2$ and kPa; bold~=~best. Inside / outside: check points inside the range of the training data in all six inputs, or outside in at least one. \textsuperscript{\dag} Added after the results of the other three were known.
+MSE and RMSE of the stress in kPa$^2$ and kPa; bold~=~best. Inside / outside: check points inside the range of the training data in all six inputs, or outside in at least one. \textsuperscript{\dag} Added after the results of the three planned models were known.
 
 \head{Findings}
 \small
-\textbf{\color{accent}The Gaussian process has the smallest MSE, but the polynomial is about as good.} The difference of 56 kPa$^2$ has a 95\,\% bootstrap interval from $-$218 to 265, so the hypothesis is not shown against the polynomial. Inside the training range the Gaussian process is better (difference 172, interval 115 to 233); the 47 points outside do not decide it.
+\textbf{\color{accent}Of the three planned models, the Gaussian process has the smallest MSE, but the polynomial is about as good.} The difference of 56 kPa$^2$ has a 95\,\% bootstrap interval from $-$218 to 265, so the hypothesis is not shown against the polynomial. Inside the training range the Gaussian process is better (difference 172, interval 115 to 233); the 47 points outside do not decide it.
 
 \vspace{2pt}
-\textbf{\color{accent}The support vector regression is far behind because the stress was not scaled, not because of the method.} C limits how strongly one training point can pull on the curve, in the unit of the output. The largest C of the grid, 1000 kPa, is only 1.6 standard deviations of the stress: 147 of the 159 support vectors are at this limit, and the model underfits (training MSE 6854). With the same grid and a standardised stress, the MSE falls from 8633 to 834 kPa$^2$. With a wider grid it is 608, about as good as the other two. The Gaussian process is not shown to be better than either (differences 252, interval $-$64 to 722, and 26, interval $-$102 to 120).
+\textbf{\color{accent}The support vector regression is far behind because the stress was not scaled, not because of the method.} C limits how strongly one training point can pull on the curve, in the unit of the output. The largest C of the grid, 1000 kPa, is only 1.6 standard deviations of the stress, so the model underfits: 147 of the 159 support vectors are at this limit. With the same grid and a standardised stress, the MSE falls from 8633 to 834 kPa$^2$, with a wider grid to 608. The Gaussian process is not shown to be better than either (intervals $-$64 to 722 and $-$102 to 120).
 
 \vspace{2pt}
-\textbf{\color{accent}The Gaussian process does not know where it extrapolates badly.} Its 95\,\% prediction intervals contain 98.5\,\% of the simulated stresses inside the training range, but only 87\,\% outside. It predicts 6 of the 7 stresses above 7000 kPa too low, by 77 to 328 kPa.
+\textbf{\color{accent}The Gaussian process gets better with one length scale per input, but only inside the training range.} With one for all, it assumes that the stress depends equally smoothly on every input. In fact it depends least smoothly on the pre-stress of the membrane and the edge cables, and hardly at all on Poisson's ratio. Inside the range the MSE falls from 352 to 202 (difference 150, interval 99 to 204). Over all check points the gain is not shown (interval $-$225 to 255), and outside the range the polynomial is better.
 
 \head{Errors}
 \begingroup\centering
@@ -85,7 +86,7 @@ MSE and RMSE of the stress in kPa$^2$ and kPa; bold~=~best. Inside / outside: ch
 
 \newpage
 {\LARGE\bfseries\color{accent} From the Best Model to the Stress Distribution}\par\vspace{2pt}
-{\small Gaussian process regression \textperiodcentered{} 10,000 random inputs from their distributions}
+{\small Gaussian process regression, the best of the three planned models \textperiodcentered{} 10,000 random inputs from their distributions}
 
 \head{Stress distribution}
 \begin{minipage}[c]{0.52\linewidth}\centering
@@ -135,7 +136,10 @@ Maximum likelihood fits to the 10,000 predicted stresses; a smaller AIC is bette
 \textbf{\color{accent}95\,\% of the largest stresses lie between 4238 and 6649 kPa.} The mean is 5306 kPa, the standard deviation 618 kPa.
 
 \vspace{2pt}
-\textbf{\color{accent}Surrogate and simulator agree on the distribution.} On the 1,000 check points their means differ by 0.5 kPa and the quantiles in the table by at most 14 kPa.
+\textbf{\color{accent}Surrogate and simulator agree on the distribution.} On the 1,000 check points their means differ by 0.5 kPa and the quantiles in the table by at most 14 kPa. The Gaussian process with one length scale per input gives nearly the same distribution for the 10,000 inputs (mean 5305, standard deviation 618, 95\,\% between 4231 and 6656 kPa).
+
+\vspace{2pt}
+\textbf{\color{accent}The Gaussian process does not know where it extrapolates badly.} Its 95\,\% prediction intervals contain 98.5\,\% of the simulated stresses inside the training range, but only 87\,\% outside. It predicts 6 of the 7 stresses above 7000 kPa too low, by 77 to 328 kPa.
 
 \vspace{2pt}
 \textbf{\color{accent}A lognormal distribution with a shift fits the predicted stresses best.} A gamma distribution with a shift is close ($\Delta$AIC~=~2.9). Both are clearly better than the same distributions without a shift.
@@ -147,12 +151,12 @@ Maximum likelihood fits to the 10,000 predicted stresses; a smaller AIC is bette
 \textbf{\color{accent}The AIC did not measure the fit.} It used only the mean of each distribution, so lognormal and gamma differed only by the penalty for one parameter. Now it uses the likelihood.
 
 \vspace{2pt}
-\textbf{\color{accent}The support vector regression is not a weak method here.} In the first report it was the worst model as well. It had the same unscaled stress and the same grid, and it also chose the largest C.
+\textbf{\color{accent}Two models were not at their best.} The first report used the same settings as the planned models here: an unscaled stress for the support vector regression, which was the worst model there as well, and one length scale for the Gaussian process.
 
 \vspace{2pt}
 \textbf{\color{accent}The simulator is new.} In the course, the lecturers ran their own Kratos model. The rebuilt one gives all 200 stresses of the course with an error of at most 0.5 kPa. This made the check points possible, beyond the budget of the course.
 
 \head{Limits}
-All results rest on one design, one split and one set of check points; the bootstrap intervals cover only the choice of the check points. The two SVR with a standardised stress were tried after the results were known. The probability that the stress exceeds the strength of the membrane is still open: it needs more simulations with high stresses, where the surrogate is too low. One simulation takes only about 0.3 s, so a surrogate is not really needed here. That makes this a good test case: the models can be checked against 1,000 real simulations.
+All results rest on one design, one split and one set of check points; the bootstrap intervals cover only the choice of the check points. The models marked \textsuperscript{\dag} and the wider grid were tried after the results of the planned models were known. The probability that the stress exceeds the strength of the membrane is still open: it needs more simulations with high stresses, where the surrogate is too low. One simulation takes only about 0.3 s, so a surrogate is not really needed here. That makes this a good test case: the models can be checked against 1,000 real simulations.
 
 \end{document}

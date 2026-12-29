@@ -3,7 +3,7 @@ import pytest
 
 from sunsail_uq.datasets import OUTPUT
 from sunsail_uq.design import random_points
-from sunsail_uq.inputs import load_inputs, to_physical
+from sunsail_uq.inputs import INPUT_NAMES, load_inputs, to_physical
 from sunsail_uq.surrogates import ModelConfig, fit_surrogate, predict
 
 SMALL = {"svr_C": (100, 1000), "svr_epsilon": (0.1,), "svr_gamma": (0.01,), "polynomial_degrees": (1, 2),
@@ -17,7 +17,7 @@ def data():
     return points.assign(**{OUTPUT: 3000 + points["sigma_mem"] / 2 + 900 * points["f_mem"]})
 
 
-@pytest.fixture(scope="module", params=["svr", "svr_standardized", "polynomial", "gpr"])
+@pytest.fixture(scope="module", params=["svr", "svr_standardized", "polynomial", "gpr", "gpr_ard"])
 def fitted(request, data):
     """(name, model, tuning), trained on the first 45 points."""
     cfg = ModelConfig.from_yaml(surrogate=request.param, **SMALL)
@@ -42,14 +42,24 @@ def test_a_missing_input_is_an_error(fitted, data):
         predict(fitted[1], data.drop(columns="E_mem"))
 
 
-def test_only_the_gpr_gives_an_sd(fitted, data):
+def test_only_a_gpr_gives_an_sd(fitted, data):
     name, model, _ = fitted
-    if name == "gpr":
+    if name.startswith("gpr"):
         mean, sd = predict(model, data, return_std=True)
         assert mean.shape == sd.shape == (60,) and (sd > 0).all()
     else:
         with pytest.raises(TypeError):
             predict(model, data, return_std=True)
+
+
+def test_one_length_scale_per_input(data):
+    """Only the snow load and the pre-stress of the membrane matter in this data: the stress reacts more
+    slowly (a longer length scale) to every other input."""
+    cfg = ModelConfig.from_yaml(surrogate="gpr_ard", **SMALL)
+    scales = fit_surrogate(data.head(45), cfg, seed=1)[1]["chosen"]["length_scale"]
+    assert list(scales) == list(INPUT_NAMES)
+    relevant = {"f_mem", "sigma_mem"}
+    assert max(scales[name] for name in relevant) < min(scales[name] for name in set(scales) - relevant)
 
 
 @pytest.mark.parametrize("name, same", [("svr", False), ("svr_standardized", True)])
