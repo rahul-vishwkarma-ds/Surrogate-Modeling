@@ -1,6 +1,6 @@
 # The surrogate models. Read by sunsail_uq.surrogates.ModelConfig. The settings of the original analysis.
 
-surrogate: gpr              # svr, polynomial or gpr
+surrogate: gpr              # svr, svr_standardized, polynomial or gpr
 
 # Training and test data, and the cross-validation that chooses the settings of svr and polynomial
 test_size: 0.2
@@ -8,7 +8,8 @@ split_seed: 42
 cv_folds: 5
 cv_seed: 42
 
-# svr: support vector regression with RBF kernel; every combination is tried
+# svr: support vector regression with RBF kernel; every combination is tried. C and epsilon are in the unit of
+# the output: kPa for svr, standard deviations of the stress for svr_standardized
 svr_C: [0.1, 1, 10, 100, 1000]
 svr_epsilon: [0.001, 0.01, 0.1, 0.5, 1]
 svr_gamma: [scale, auto, 0.001, 0.01, 0.1, 1]

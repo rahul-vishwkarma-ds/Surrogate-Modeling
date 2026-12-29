@@ -1,9 +1,9 @@
 """
 surrogates.py
 =============
-Three surrogate models: cheap approximations of the simulator, trained on simulated points.
+The surrogate models: cheap approximations of the simulator, trained on simulated points.
 
-    cfg = ModelConfig.from_yaml(surrogate="gpr")          # or svr, polynomial
+    cfg = ModelConfig.from_yaml(surrogate="gpr")          # or svr, svr_standardized, polynomial
     model, tuning = fit_surrogate(training, cfg, seed=1)  # training: inputs and sigma_mem_max
     predict(model, points)                                # stresses in kPa
     predict(model, points, return_std=True)               # gpr only: also the SD of each prediction
@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF, ConstantKernel, WhiteKernel
@@ -32,7 +33,7 @@ from sunsail_uq.inputs import INPUT_NAMES
 
 @dataclass(frozen=True)
 class ModelConfig(YamlConfig):
-    """Which surrogate, and the settings of all three (configs/model.yaml)."""
+    """Which surrogate, and the settings of all of them (configs/model.yaml)."""
 
     default_path: ClassVar[Path] = CONFIG_DIR / "model.yaml"
 
@@ -77,8 +78,17 @@ def gives_sd(model):
 
 
 def _fit_svr(x, y, cfg, seed):
+    """As in the original analysis: C and epsilon are in kPa, the unit of the stress."""
     grid = {"svr__C": cfg.svr_C, "svr__epsilon": cfg.svr_epsilon, "svr__gamma": cfg.svr_gamma}
     return _grid_search(make_pipeline(StandardScaler(), SVR(kernel="rbf")), grid, "r2", x, y, cfg)
+
+
+def _fit_svr_standardized(x, y, cfg, seed):
+    """The same grid, but for a standardized stress: C and epsilon are in standard deviations."""
+    svr = TransformedTargetRegressor(SVR(kernel="rbf"), transformer=StandardScaler())
+    step = "transformedtargetregressor__regressor__"
+    grid = {f"{step}C": cfg.svr_C, f"{step}epsilon": cfg.svr_epsilon, f"{step}gamma": cfg.svr_gamma}
+    return _grid_search(make_pipeline(StandardScaler(), svr), grid, "r2", x, y, cfg)
 
 
 def _fit_polynomial(x, y, cfg, seed):
@@ -92,7 +102,7 @@ def _grid_search(pipeline, grid, scoring, x, y, cfg):
     folds = KFold(cfg.cv_folds, shuffle=True, random_state=cfg.cv_seed)
     grid = {name: list(values) for name, values in grid.items()}
     search = GridSearchCV(pipeline, grid, cv=folds, scoring=scoring).fit(x, y)
-    chosen = {key.partition("__")[2]: value for key, value in search.best_params_.items()}
+    chosen = {key.rpartition("__")[2]: value for key, value in search.best_params_.items()}
     tuning = {"chosen": chosen, "scoring": scoring, "cv_score": float(search.best_score_)}
     return search.best_estimator_, tuning
 
@@ -118,4 +128,5 @@ def _fit_gpr(x, y, cfg, seed):
         "log_marginal_likelihood": float(model[-1].log_marginal_likelihood_value_)}
 
 
-SURROGATES = {"svr": _fit_svr, "polynomial": _fit_polynomial, "gpr": _fit_gpr}
+SURROGATES = {"svr": _fit_svr, "svr_standardized": _fit_svr_standardized, "polynomial": _fit_polynomial,
+              "gpr": _fit_gpr}

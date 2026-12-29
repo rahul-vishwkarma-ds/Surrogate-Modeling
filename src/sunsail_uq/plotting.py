@@ -19,8 +19,8 @@ LABELS = {"f_mem": "Snow load f_mem [kPa]", "sigma_mem": "Pre-stress membrane σ
           "E_mem": "Young's modulus E_mem [kPa]", "nu_mem": "Poisson's ratio ν_mem",
           "sigma_edg": "Pre-stress edge cables σ_edg [kPa]",
           "sigma_sup": "Pre-stress support cables σ_sup [kPa]"}
-MODEL_NAMES = {"svr": "Support vector regression", "polynomial": "Polynomial regression",
-               "gpr": "Gaussian process regression"}
+MODEL_NAMES = {"svr": "Support vector regression", "svr_standardized": "SVR, standardised stress",
+               "polynomial": "Polynomial regression", "gpr": "Gaussian process regression"}
 BLUE, ORANGE, INK, GRAY, GRID = "#257de0", "#f47230", "#191919", "#666666", "#e4e4e4"
 STRESS_COLORS = LinearSegmentedColormap.from_list("stress", ["#cce3fd", "#257de0", "#0e3d7e"])
 STYLE = {
@@ -76,8 +76,8 @@ def plot_inputs(inputs, samples):
 def plot_errors(results):
     """results: {title: (simulated, predicted, inside)}. The errors of every model on the same points and
     the same axes; inside: is the point in the range of the training data?"""
-    figure, axes = plt.subplots(1, len(results), figsize=(4.6 * len(results), 4), sharex=True, sharey=True,
-                                squeeze=False, layout="constrained")
+    figure, axes = plt.subplots(1, len(results), figsize=(min(4.6 * len(results), 14), 4), sharex=True,
+                                sharey=True, squeeze=False, layout="constrained")
     for axis, (title, (simulated, predicted, inside)) in zip(axes[0], results.items(), strict=True):
         simulated, errors = np.asarray(simulated), np.asarray(simulated) - np.asarray(predicted)
         for part, color, label in ((inside, BLUE, "inside the training range"),
