@@ -18,7 +18,7 @@ Weinert, Yassine Talleb, Carmen van Meegen).
 | Mesh | 690 elements; Kratos Multiphysics | week 1, p. 4 |
 | Fixed values | membrane 1 mm thick; struts E = 205 GPa, A = 25 cm²; cables E = 205 GPa, d = 12 mm | week 1, p. 5 |
 | Random inputs | mean, SD and distribution of the inputs (`configs/inputs.yaml`); stochastically independent | week 1, p. 5 and 8 |
-| Budget | at most 200 runs of the computer model | week 1, p. 8 |
+| Budget | at most 200 runs of the computer model; the reason for an optimized Latin hypercube | week 1, p. 8 |
 | Formulas | from mean and SD to the parameters of each distribution | week 3 |
 
 ## Not given, and how it was found
